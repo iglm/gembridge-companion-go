@@ -55,6 +55,44 @@ func TestRegistry48ToolsAllHandled(t *testing.T) {
 	}
 }
 
+// Every tool must declare the four MCP hints as explicit booleans
+// (M8ven/OpenAI directory requirement), classified by real behaviour.
+func TestToolAnnotationsComplete(t *testing.T) {
+	s, _ := newTestServer(t)
+	resp := s.Handle(map[string]any{"jsonrpc": "2.0", "id": 4, "method": "tools/list", "params": map[string]any{}})
+	tools := resp["result"].(map[string]any)["tools"].([]map[string]any)
+	if len(tools) != 48 {
+		t.Fatalf("tools/list=%d", len(tools))
+	}
+	byName := map[string]map[string]any{}
+	for _, tool := range tools {
+		ann, ok := tool["annotations"].(map[string]any)
+		if !ok {
+			t.Fatalf("%s: no annotations", tool["name"])
+		}
+		for _, hint := range []string{"readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"} {
+			if _, ok := ann[hint].(bool); !ok {
+				t.Fatalf("%s: %s missing or non-boolean (%v)", tool["name"], hint, ann[hint])
+			}
+		}
+		byName[tool["name"].(string)] = ann
+	}
+	checks := map[string]map[string]bool{
+		"workflow_mission_list":        {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
+		"workflow_mission_create":      {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false},
+		"workflow_mission_next":        {"readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
+		"workflow_checkpoint_rollback": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false},
+		"workflow_queue_brief":         {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": true},
+	}
+	for name, want := range checks {
+		for hint, v := range want {
+			if byName[name][hint] != v {
+				t.Fatalf("%s %s=%v want %v", name, hint, byName[name][hint], v)
+			}
+		}
+	}
+}
+
 func TestMissionLifecycleDeliveryGate(t *testing.T) {
 	s, ws := newTestServer(t)
 	created := call(t, s, "workflow_mission_create", map[string]any{
