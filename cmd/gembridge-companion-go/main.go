@@ -6,6 +6,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"github.com/iglm/gembridge-companion-go/internal/contexttools"
 	"github.com/iglm/gembridge-companion-go/internal/ecosystem"
 	"github.com/iglm/gembridge-companion-go/internal/evidence"
+	"github.com/iglm/gembridge-companion-go/internal/routehealth"
 	"github.com/iglm/gembridge-companion-go/internal/server"
 )
 
@@ -39,6 +41,8 @@ func main() {
 				os.Exit(1)
 			}
 			return
+		case "route-check":
+			os.Exit(routeCheck(args[1:]))
 		case "context":
 			os.Exit(contexttools.Main(args[1:], os.Stdout, os.Stderr))
 		}
@@ -142,4 +146,31 @@ func ecosystemDemo() error {
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
 	return enc.Encode(out)
+}
+
+// routeCheck probes the public GemBridge route with bounded retries
+// and backoff. Exit 0 when any HTTP response arrives (401 counts:
+// the MCP endpoint requires auth), 2 when the route stays silent.
+// It sends no credentials and never claims a mission.
+func routeCheck(args []string) int {
+	fs := flag.NewFlagSet("route-check", flag.ExitOnError)
+	attempts := fs.Int("attempts", 4, "probe attempts before declaring the route silent")
+	timeout := fs.Duration("timeout", 12*time.Second, "per-attempt timeout")
+	baseWait := fs.Duration("base-wait", 2*time.Second, "first backoff wait, doubling per retry")
+	fs.Parse(args)
+	url := "https://gembridge.lucasmateo.cloud/mcp"
+	if fs.NArg() > 0 {
+		url = fs.Arg(0)
+	}
+	rep := routehealth.Probe(context.Background(), url, routehealth.Options{
+		Attempts: *attempts, Timeout: *timeout, BaseWait: *baseWait,
+		Jitter: routehealth.DefaultJitter,
+	})
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	_ = enc.Encode(rep)
+	if rep.Healthy {
+		return 0
+	}
+	return 2
 }
