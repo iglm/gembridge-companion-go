@@ -43,3 +43,14 @@ jobs:
           test "$code" -eq 2
           grep -q '"server_ok": true' /tmp/pkg-out.json
           grep -q '"stage": "device-proof"' /tmp/pkg-out.json
+      - name: Retention smoke test (dry-run deletes nothing)
+        run: |
+          mkdir -p /tmp/retention-smoke/a /tmp/retention-smoke/b
+          printf 'same' > /tmp/retention-smoke/a/app-1.0.apk
+          printf 'same' > /tmp/retention-smoke/b/app-1.0.apk
+          printf 'unique' > /tmp/retention-smoke/app-2.0.apk
+          go build -o /tmp/gembridge-companion-go ./cmd/gembridge-companion-go
+          /tmp/gembridge-companion-go retention artifacts --root /tmp/retention-smoke > /tmp/retention-out.json
+          grep -q '"reclaimable_bytes": 4' /tmp/retention-out.json
+          grep -q '"dry_run": true' /tmp/retention-out.json
+          test -f /tmp/retention-smoke/a/app-1.0.apk

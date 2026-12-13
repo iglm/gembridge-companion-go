@@ -18,7 +18,9 @@ import (
 	"github.com/iglm/gembridge-companion-go/internal/contexttools"
 	"github.com/iglm/gembridge-companion-go/internal/ecosystem"
 	"github.com/iglm/gembridge-companion-go/internal/evidence"
+	"github.com/iglm/gembridge-companion-go/internal/missionqueue"
 	"github.com/iglm/gembridge-companion-go/internal/packagecheck"
+	"github.com/iglm/gembridge-companion-go/internal/retention"
 	"github.com/iglm/gembridge-companion-go/internal/routehealth"
 	"github.com/iglm/gembridge-companion-go/internal/server"
 )
@@ -52,6 +54,8 @@ func main() {
 			os.Exit(contexttools.Main(args[1:], os.Stdout, os.Stderr))
 		case "package-check":
 			os.Exit(packageCheck(args[1:]))
+		case "retention":
+			os.Exit(retentionCmd(args[1:]))
 		}
 	}
 	// Default: MCP stdio server, same flags/env as the Python companion.
@@ -308,4 +312,107 @@ func packageCheck(args []string) int {
 		return 0
 	}
 	return 2
+}
+
+// retentionCmd bounds growth without blind deletion. Dry-run is
+// the default everywhere; --apply is explicit and still refuses
+// unique copies (see internal/retention).
+//
+//	retention plan      --state-dir DIR [--archive-after-days 90] [--max-completed 200]
+//	retention archive   --state-dir DIR [--apply]   (archive+index under DIR/archive/)
+//	retention artifacts --root DIR [--root DIR2] [--archived-index index.jsonl] [--apply --manifest FILE]
+func retentionCmd(args []string) int {
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "usage: gembridge-companion-go retention plan|archive|artifacts [flags]")
+		return 2
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	switch args[0] {
+	case "plan", "archive":
+		fs := flag.NewFlagSet("retention "+args[0], flag.ExitOnError)
+		home, _ := os.UserHomeDir()
+		defaultState := os.Getenv("GEMBRIDGE_COMPANION_HOME")
+		if defaultState == "" {
+			defaultState = filepath.Join(home, ".gembridge-companion")
+		}
+		stateDir := fs.String("state-dir", defaultState, "queue state directory")
+		days := fs.Int("archive-after-days", 90, "archive completed missions older than N days (0=off)")
+		maxCompleted := fs.Int("max-completed", 200, "max completed missions kept live (0=off)")
+		apply := fs.Bool("apply", false, "actually archive (default dry-run)")
+		fs.Parse(args[1:])
+		queuePath := filepath.Join(*stateDir, "queue.json")
+		q, err := missionqueue.LoadJSON(queuePath)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "retention:", err)
+			return 1
+		}
+		stamp := time.Now().UTC().Format("20060102T150405Z")
+		archivePath := filepath.Join(*stateDir, "archive", "missions-"+stamp+".json")
+		indexPath := filepath.Join(*stateDir, "archive", "index.jsonl")
+		policy := retention.Policy{ArchiveAfterDays: *days, MaxCompletedLive: *maxCompleted}
+		plan := retention.PlanArchive(q, policy, time.Now().UTC(), archivePath)
+		if args[0] == "plan" || !*apply {
+			_ = enc.Encode(map[string]any{"plan": plan, "applied": false})
+			return 0
+		}
+		res, err := retention.ApplyArchive(q, plan, archivePath, indexPath)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "retention archive:", err)
+			return 1
+		}
+		if res.RemovedLive > 0 {
+			if err := q.SaveJSON(queuePath); err != nil {
+				fmt.Fprintln(os.Stderr, "retention archive: archive written but queue save failed:", err)
+				return 1
+			}
+		}
+		_ = enc.Encode(map[string]any{"plan": plan, "applied": true, "result": res})
+		return 0
+	case "artifacts":
+		fs := flag.NewFlagSet("retention artifacts", flag.ExitOnError)
+		var roots multiFlag
+		fs.Var(&roots, "root", "artifact root directory (repeatable)")
+		archivedIndex := fs.String("archived-index", "", "JSONL index/manifest with verified archived sha256 values")
+		apply := fs.Bool("apply", false, "actually delete safe candidates (default dry-run)")
+		manifest := fs.String("manifest", "", "deletion manifest JSONL (required with --apply)")
+		fs.Parse(args[1:])
+		if len(roots) == 0 {
+			fmt.Fprintln(os.Stderr, "retention artifacts: at least one --root is required")
+			return 2
+		}
+		archived := map[string]bool{}
+		if *archivedIndex != "" {
+			var err error
+			archived, err = retention.LoadArchivedHashes(*archivedIndex)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "retention artifacts:", err)
+				return 1
+			}
+		}
+		arts, err := retention.Inventory(roots, time.Now().UTC())
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "retention artifacts:", err)
+			return 1
+		}
+		plan := retention.PlanCleanup(roots, arts, archived)
+		res, err := retention.ApplyCleanup(plan, *manifest, !*apply)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "retention artifacts:", err)
+			return 1
+		}
+		_ = enc.Encode(map[string]any{"plan": plan, "result": res})
+		return 0
+	default:
+		fmt.Fprintln(os.Stderr, "usage: gembridge-companion-go retention plan|archive|artifacts [flags]")
+		return 2
+	}
+}
+
+type multiFlag []string
+
+func (m *multiFlag) String() string { return fmt.Sprint([]string(*m)) }
+func (m *multiFlag) Set(v string) error {
+	*m = append(*m, v)
+	return nil
 }

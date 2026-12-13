@@ -4,7 +4,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square" alt="License: MIT"></a>
   <a href="https://github.com/iglm/gembridge-companion-go/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/iglm/gembridge-companion-go/ci.yml?style=flat-square&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/Go-1.22-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.22">
-  <img src="https://img.shields.io/badge/estado-v0.7.0--gembridge--v0.12.0-green?style=flat-square" alt="Estado: experimental">
+  <img src="https://img.shields.io/badge/estado-v0.8.0--gembridge--v0.12.0-green?style=flat-square" alt="Estado: experimental">
 </p>
 
 <p align="center"><strong>Español</strong> · <a href="https://lucasmateo.cloud">lucasmateo.cloud</a> · <a href="https://github.com/iglm">Perfil de Lucas Mateo Tabares Franco</a></p>
@@ -39,7 +39,17 @@ flowchart LR
     C --> H[Cuotas fail-closed]
 ```
 
-## Qué incluye hoy (v0.7.0, compatible con GemBridge v0.12.0)
+## Qué incluye hoy (v0.8.0, compatible con GemBridge v0.12.0)
+
+v0.8.0 (2026-12-13, ver
+[docs/retencion-limpieza-v080-2026-12-13.md](docs/retencion-limpieza-v080-2026-12-13.md)):
+retención y limpieza segura por CLI (`retention plan|archive|artifacts`,
+dry-run por defecto) —las misiones completadas se archivan fuera de la
+cola viva tras 90 días o al superar 200, con índice compacto y archivo
+verificado por SHA-256; bloqueadas/en curso nunca se tocan— e inventario
+de artefactos APK/MSIX/ZIP/EXE por hash/tamaño/edad donde solo se borran
+duplicados exactos o copias archivadas verificadas, con manifiesto;
+versiones superadas solo se reportan y la única copia es intocable.
 
 v0.7.0 (2026-12-13, ver
 [docs/auditoria-evidencia-paquetes-v070-2026-12-13.md](docs/auditoria-evidencia-paquetes-v070-2026-12-13.md)):
