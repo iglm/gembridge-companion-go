@@ -163,6 +163,23 @@ func (c *Companion) hMissionNext(args map[string]any) (map[string]any, error) {
 		return map[string]any{"mission": nil, "note": "No ready mission. Create one or unblock a blocked one."}, nil
 	}
 	return c.transaction(func(q *missionqueue.BatchQueue) (map[string]any, error) {
+		// Idempotent claim: if the response to a previous claim was lost
+		// (route cut after the server committed), retrying with the same
+		// operation_id returns the already-claimed mission instead of
+		// silently claiming a second one. Incident 2026-12-13.
+		opID := strings.TrimSpace(strVal(args["operation_id"]))
+		if opID != "" {
+			for _, missions := range q.Batches {
+				for _, prev := range missions {
+					for _, id := range prev.OperationIDs {
+						if id == opID {
+							return map[string]any{"data_notice": dataNotice,
+								"mission": missionDict(prev), "idempotent_replay": true}, nil
+						}
+					}
+				}
+			}
+		}
 		m := c.nextReady(q, batchID, owner)
 		if m == nil {
 			return map[string]any{"mission": nil, "note": "No ready mission. Create one or unblock a blocked one."}, nil
@@ -170,8 +187,17 @@ func (c *Companion) hMissionNext(args map[string]any) (map[string]any, error) {
 		if _, err := q.Transition(m.BatchID, m.MissionID, missionqueue.EnCurso, nil, nil); err != nil {
 			return nil, err
 		}
+		if opID != "" {
+			m.OperationIDs = append(m.OperationIDs, opID)
+		}
 		actor := strOr(args["actor"], m.Owner)
 		ttl := intOr(args["ttl_seconds"], 900)
+		if ttl < 60 {
+			ttl = 60
+		}
+		if ttl > 86400 {
+			ttl = 86400
+		}
 		m.ClaimLease = map[string]any{"owner": actor, "heartbeat_at": missionqueue.UTCNowISO(),
 			"expires_at": time.Now().UTC().Add(time.Duration(ttl) * time.Second).Format(time.RFC3339Nano)}
 		return map[string]any{"data_notice": dataNotice, "mission": missionDict(m)}, nil
