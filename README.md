@@ -4,7 +4,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square" alt="License: MIT"></a>
   <a href="https://github.com/iglm/gembridge-companion-go/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/iglm/gembridge-companion-go/ci.yml?style=flat-square&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/Go-1.22-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.22">
-  <img src="https://img.shields.io/badge/estado-v0.4.0--ecosistema--cableado-green?style=flat-square" alt="Estado: experimental">
+  <img src="https://img.shields.io/badge/estado-v0.5.0--resumen--cola-green?style=flat-square" alt="Estado: experimental">
 </p>
 
 <p align="center"><strong>Español</strong> · <a href="https://lucasmateo.cloud">lucasmateo.cloud</a> · <a href="https://github.com/iglm">Perfil de Lucas Mateo Tabares Franco</a></p>
@@ -13,7 +13,7 @@
 
 Companion en **Go** para GemBridge, de **Lucas Mateo Tabares Franco**.
 Proyecto independiente y público con **paridad completa** frente al companion
-Python (`iglm/gembridge-companion` v0.5.1): las mismas **46 herramientas MCP
+Python (`iglm/gembridge-companion` v0.5.1): **47 herramientas MCP
 `workflow_*`**, cola de misiones con compuerta de entrega, delegación
 zero-wait, cuotas, contexto, checkpoints y ops, en un binario único y solo
 biblioteca estándar. Se actualiza a la par con la rama original de GemBridge
@@ -37,7 +37,18 @@ flowchart LR
     C --> H[Cuotas fail-closed]
 ```
 
-## Qué incluye hoy (v0.4.0, paridad completa + ecosistema cableado + resiliencia)
+## Qué incluye hoy (v0.5.0, resumen de cola en una llamada)
+
+v0.5.0 (2026-12-13, ver
+[docs/herramientas-resumen-cola-2026-12-13.md](docs/herramientas-resumen-cola-2026-12-13.md)):
+`workflow_queue_brief` resume la cola en una sola llamada para clientes
+como Gemini —conteos exactos, entradas compactas con omisión declarada
+bajo presupuesto duro de bytes, leases vencidos, Markdown listo y
+exactamente una decisión humana por turno— con salud de ruta opcional
+integrada y CLI `queue-brief`. Solo lectura: nunca reclama ni envía
+credenciales.
+
+## Antes (v0.4.0, paridad completa + ecosistema cableado + resiliencia)
 
 v0.4.0 (plan aprobado 2026-12-13, ver
 [docs/cableado-ecosistema-leases-v040-2026-12-13.md](docs/cableado-ecosistema-leases-v040-2026-12-13.md)):
@@ -58,7 +69,7 @@ huérfanos, y `route-check` que distingue ruta sana de servicio en 5xx.
 
 | Paquete | Qué resuelve |
 |---|---|
-| `internal/server` | Servidor MCP JSON-RPC 2.0 por stdio: 46 herramientas `workflow_*`, modos read/write/mixed, compuerta de entrega, delegación |
+| `internal/server` | Servidor MCP JSON-RPC 2.0 por stdio: 47 herramientas `workflow_*`, modos read/write/mixed, compuerta de entrega, delegación |
 | `internal/missionqueue` | Cola de tandas con máquina de estados, persistencia JSON schema v2, revisión, lock portable, reapertura enlazada |
 | `internal/companion` | Cola S/M/L con lease, heartbeat, bloqueos `B-*` y verificador distinto del productor |
 | `internal/contexttools` | Selector de contexto, perfil CSV, checkpoints diff/rollback, resume de sesión + CLI |
@@ -70,6 +81,7 @@ huérfanos, y `route-check` que distingue ruta sana de servicio en 5xx.
 | `internal/templates` / `internal/blockerinbox` | 13 plantillas genéricas e inbox de bloqueos |
 | `internal/features` / `internal/evidence` / `internal/quota` | Adjuntos, criterios, dependencias, recibos SHA-256, cuota fail-closed |
 | `internal/ecosystem` | Mejoras de ecosistema v0.3.0: ignición honesta, reasignación de verificaciones, contención S/M/L una decisión, anti-ruido silencio sin novedad, memoria liviana de arranque ([docs](docs/mejoras-ecosistema.md)) |
+| `internal/queuebrief` | Resumen de cola en una llamada: conteos exactos, omisión declarada, presupuesto de bytes, decisión única |
 | `internal/routehealth` | Chequeo de ruta pública con reintentos, backoff con jitter y clasificación de fallos; respuesta vacía no es servicio colgado ([incidente 2026-12-13](docs/incidente-ruta-externa-2026-12-13.md)) |
 | `cmd/gembridge-companion-go` | Binario único: servidor MCP (defecto), `version`, `demo` y `ecosystem` sintéticos, `context` CLI, `route-check` de ruta pública con reintentos y backoff |
 
@@ -82,6 +94,7 @@ go test ./...
 go run ./cmd/gembridge-companion-go version
 go run ./cmd/gembridge-companion-go demo
 go run ./cmd/gembridge-companion-go ecosystem  # 5 políticas de ecosistema, datos sintéticos
+go run ./cmd/gembridge-companion-go queue-brief --markdown  # parte de cola en una hoja
 go run ./cmd/gembridge-companion-go route-check  # ruta pública GemBridge: reintentos con backoff, sin credenciales ni reclamos
 # Servidor MCP stdio (mismos flags/env que el companion Python):
 go run ./cmd/gembridge-companion-go --state-dir ~/.gembridge-companion --workspace .
@@ -117,7 +130,7 @@ de GemBridge o del companion Python se revisa y se porta a la par.
 ## English summary
 
 Go companion for GemBridge by Lucas Mateo Tabares Franco, at full parity
-with the Python companion: 46 MCP workflow tools over stdio JSON-RPC 2.0,
+with the Python companion: 47 MCP workflow tools over stdio JSON-RPC 2.0,
 mission queue with mechanical delivery gate, zero-wait delegation, quota
 accounting, context tools and ops patterns. Standard library only, single
 binary. GemBridge itself is by mingzi206-gh (MIT); this companion tracks
