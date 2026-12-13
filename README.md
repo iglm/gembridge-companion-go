@@ -107,3 +107,7 @@ the original branch and never touches production without explicit orders.
 ## Licencia
 
 MIT. Autor: Lucas Mateo Tabares Franco. GemBridge © mingzi206-gh (MIT).
+
+---
+
+*Cierre (revisión 2026-12-13): activo y en mantenimiento por la casa. Uso: seguir las secciones de uso de este README y verificar el resultado antes de darlo por cerrado. Sin claves, tokens ni datos privados en este README; los secretos viven fuera del repositorio, en el almacén seguro. Autor: Lucas Mateo Tabares Franco.*
