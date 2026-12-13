@@ -73,17 +73,42 @@ func RenderTemplateText(text string, params map[string]any) (string, error) {
 	return out, nil
 }
 
+// staleLockAfter bounds how long an orphaned lock (holder killed before
+// unlock) can block every queue operation. Transactions here are short
+// JSON load-modify-save cycles, so 60s is generous; a lock older than
+// that is treated as orphaned and reclaimed once.
+const staleLockAfter = 60 * time.Second
+
 // FileLock acquires a portable advisory lock via O_EXCL spin lock with
-// timeout (same semantics as the Python fallback on every platform).
+// timeout (same semantics as the Python fallback on every platform),
+// plus orphan recovery: the lock file carries an owner token, unlock
+// only removes its own lock, and a lock older than staleLockAfter is
+// reclaimed instead of blocking forever.
 func FileLock(lockPath string, timeout time.Duration) (func(), error) {
 	if err := os.MkdirAll(filepath.Dir(lockPath), 0o755); err != nil {
 		return nil, err
 	}
+	token := fmt.Sprintf("pid=%d at=%s", os.Getpid(), UTCNowISO())
 	deadline := time.Now().Add(timeout)
+	reclaimed := false
 	for {
-		f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o666)
+		f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)
 		if err == nil {
-			return func() { f.Close(); os.Remove(lockPath) }, nil
+			_, _ = f.WriteString(token)
+			return func() {
+				f.Close()
+				if data, rerr := os.ReadFile(lockPath); rerr == nil && string(data) == token {
+					os.Remove(lockPath)
+				}
+			}, nil
+		}
+		if !reclaimed {
+			if info, serr := os.Stat(lockPath); serr == nil &&
+				time.Since(info.ModTime()) > staleLockAfter {
+				os.Remove(lockPath)
+				reclaimed = true
+				continue
+			}
 		}
 		if time.Now().After(deadline) {
 			return nil, fmt.Errorf("Timed out acquiring lock '%s'.", lockPath)
@@ -572,14 +597,21 @@ func (q *BatchQueue) BatchSummary(batchID string) map[string]any {
 }
 
 // SaveJSONUnlocked saves without taking the lock (caller holds it).
+// Durability contract: the new payload is fsynced before an atomic
+// rename and the directory is fsynced after it, so a crash cannot
+// leave a torn or vanished queue; the previous good file is kept as
+// path+".bak" for LoadJSONUnlocked recovery; Revision only advances
+// once the rename has succeeded, so memory never diverges from disk
+// on a failed save.
 func (q *BatchQueue) SaveJSONUnlocked(path string) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 	q.SchemaVersion = SchemaVersion
-	q.Revision++
+	nextRevision := q.Revision + 1
 	payload := map[string]any{
-		"schema_version": q.SchemaVersion, "revision": q.Revision,
+		"schema_version": q.SchemaVersion, "revision": nextRevision,
 		"queue_id": q.QueueID, "domain": q.Domain,
 		"transition_log": q.TransitionLog, "batches": q.Batches,
 	}
@@ -587,11 +619,39 @@ func (q *BatchQueue) SaveJSONUnlocked(path string) error {
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(filepath.Dir(path), fmt.Sprintf(".%s.tmp.%d", filepath.Base(path), os.Getpid()))
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+	tmp := filepath.Join(dir, fmt.Sprintf(".%s.tmp.%d.%d",
+		filepath.Base(path), os.Getpid(), time.Now().UnixNano()))
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if prev, rerr := os.ReadFile(path); rerr == nil {
+		_ = os.WriteFile(path+".bak", prev, 0o644)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	q.Revision = nextRevision
+	if d, derr := os.Open(dir); derr == nil {
+		_ = d.Sync()
+		d.Close()
+	}
+	return nil
 }
 
 func (q *BatchQueue) SaveJSON(path string) error {
@@ -618,6 +678,22 @@ func LoadJSONUnlocked(path string) (*BatchQueue, error) {
 	if err != nil {
 		return nil, err
 	}
+	q, lerr := parseQueue(rawBytes)
+	if lerr != nil {
+		// Corrupt main file (torn write, disk fault): fall back to the
+		// previous good save instead of bricking every operation. The
+		// backup is at most one revision behind.
+		if bak, berr := os.ReadFile(path + ".bak"); berr == nil {
+			if bq, perr := parseQueue(bak); perr == nil {
+				return bq, nil
+			}
+		}
+		return nil, lerr
+	}
+	return q, nil
+}
+
+func parseQueue(rawBytes []byte) (*BatchQueue, error) {
 	var raw map[string]any
 	if err := json.Unmarshal(rawBytes, &raw); err != nil {
 		return nil, fmt.Errorf("queue.json must contain a JSON object")
