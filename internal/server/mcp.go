@@ -14,7 +14,7 @@ import (
 	"github.com/iglm/gembridge-companion-go/internal/p1tools"
 )
 
-const Version = "0.3.0"
+const Version = "0.3.1"
 
 type Tool struct {
 	Name        string         `json:"name"`
@@ -306,6 +306,10 @@ func (s *MCPServer) Serve(in io.Reader, out io.Writer) int {
 		if resp := s.Handle(message); resp != nil {
 			enc.Encode(resp)
 		}
+	}
+	if err := sc.Err(); err != nil {
+		enc.Encode(rpcError(nil, -32700, "parse error: input line too long or unreadable"))
+		return 1
 	}
 	return 0
 }
