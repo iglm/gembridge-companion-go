@@ -34,6 +34,7 @@ const (
 	ClassDNS         Class = "dns"         // name resolution failed
 	ClassTLS         Class = "tls"         // TLS handshake failed
 	ClassUnreachable Class = "unreachable" // connect refused/unreachable
+	ClassHTTPError   Class = "http_error"  // route answers, service returns 5xx
 	ClassOther       Class = "other"
 )
 
@@ -161,6 +162,12 @@ func Probe(ctx context.Context, url string, opts Options) Report {
 			rep.Guidance = "route and service answer; proceed, verifying claim state before any re-claim"
 			return rep
 		}
+		if att.Class == ClassHTTPError {
+			rep.Guidance = "route answers but the service returns 5xx: this is a service-side " +
+				"failure, not an egress cut; check the service logs before retrying claims, " +
+				"and verify claim state before any re-claim"
+			return rep
+		}
 	}
 	rep.Guidance = "no HTTP response after retries: treat as route/egress failure, " +
 		"not a hung service; do not restart GemBridge blindly and do not re-claim " +
@@ -184,6 +191,9 @@ func probeOnce(ctx context.Context, client *http.Client, url string, timeout tim
 	}
 	defer resp.Body.Close()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	if resp.StatusCode >= 500 {
+		return Attempt{Class: ClassHTTPError, StatusCode: resp.StatusCode, Latency: latency}
+	}
 	return Attempt{Class: ClassOK, StatusCode: resp.StatusCode, Latency: latency}
 }
 
