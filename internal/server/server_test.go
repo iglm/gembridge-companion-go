@@ -156,3 +156,30 @@ func TestMissionRefFormula(t *testing.T) {
 		t.Fatal("objective lint false positive")
 	}
 }
+
+func TestClaimIdempotentReplayNoDoubleClaim(t *testing.T) {
+	s, _ := newTestServer(t)
+	for _, id := range []string{"M-1", "M-2"} {
+		call(t, s, "workflow_mission_create", map[string]any{
+			"mission_id": id, "batch_id": "b1", "title": "T" + id,
+			"objective": "Synthetic objective", "owner": "producer"})
+	}
+	first := call(t, s, "workflow_mission_next", map[string]any{
+		"owner": "producer", "claim": true, "operation_id": "claim-op-1"})
+	firstID := first["mission"].(map[string]any)["mission_id"]
+	// Response lost in transit; the worker retries the same claim.
+	replay := call(t, s, "workflow_mission_next", map[string]any{
+		"owner": "producer", "claim": true, "operation_id": "claim-op-1"})
+	if replay["idempotent_replay"] != true {
+		t.Fatalf("replay not flagged: %v", replay)
+	}
+	if got := replay["mission"].(map[string]any)["mission_id"]; got != firstID {
+		t.Fatalf("retry claimed a second mission: first=%v replay=%v", firstID, got)
+	}
+	// A genuinely new claim still advances to the next mission.
+	second := call(t, s, "workflow_mission_next", map[string]any{
+		"owner": "producer", "claim": true, "operation_id": "claim-op-2"})
+	if got := second["mission"].(map[string]any)["mission_id"]; got == firstID {
+		t.Fatalf("new claim returned same mission %v", got)
+	}
+}
