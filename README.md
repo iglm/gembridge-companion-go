@@ -4,7 +4,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square" alt="License: MIT"></a>
   <a href="https://github.com/iglm/gembridge-companion-go/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/iglm/gembridge-companion-go/ci.yml?style=flat-square&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/Go-1.22-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.22">
-  <img src="https://img.shields.io/badge/estado-v0.8.0--gembridge--v0.12.0-green?style=flat-square" alt="Estado: experimental">
+  <img src="https://img.shields.io/badge/estado-v0.9.0--gembridge--v0.12.0-green?style=flat-square" alt="Estado: experimental">
 </p>
 
 <p align="center"><strong>Español</strong> · <a href="https://lucasmateo.cloud">lucasmateo.cloud</a> · <a href="https://github.com/iglm">Perfil de Lucas Mateo Tabares Franco</a></p>
@@ -39,7 +39,19 @@ flowchart LR
     C --> H[Cuotas fail-closed]
 ```
 
-## Qué incluye hoy (v0.8.0, compatible con GemBridge v0.12.0)
+## Qué incluye hoy (v0.9.0, compatible con GemBridge v0.12.0)
+
+v0.9.0 (2026-12-13, ver
+[docs/rotacion-respaldos-presupuesto-v090-2026-12-13.md](docs/rotacion-respaldos-presupuesto-v090-2026-12-13.md)):
+rotación automática de respaldos `queue.json.bak-*` tras cada
+guardado —20 recientes + 1 diario por 14 días + 1 semanal por
+8 semanas; el exceso se archiva comprimido con manifiesto SHA-256
+verificado antes de retirar originales; cola viva y copia de
+recuperación intocables; configurable por entorno— más CLI
+`retention backups` (dry-run por defecto) y `retention budget`
+(presupuesto de bytes por directorio, salida 2 si se supera) para
+chequeo semanal sin ruido. Medido en producción: 428 respaldos,
+346.916.047 bytes acumulados sin poda.
 
 v0.8.0 (2026-12-13, ver
 [docs/retencion-limpieza-v080-2026-12-13.md](docs/retencion-limpieza-v080-2026-12-13.md)):
