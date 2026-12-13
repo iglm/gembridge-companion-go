@@ -26,3 +26,5 @@ jobs:
         run: go run ./cmd/gembridge-companion-go demo
       - name: Ecosystem smoke test
         run: go run ./cmd/gembridge-companion-go ecosystem
+      - name: Queue brief smoke test
+        run: go run ./cmd/gembridge-companion-go queue-brief --state-dir /tmp/gembridge-companion-ci --markdown
