@@ -1,6 +1,8 @@
 package server
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,10 +31,10 @@ func call(t *testing.T, s *MCPServer, name string, args map[string]any) map[stri
 	return payload
 }
 
-func TestRegistry47ToolsAllHandled(t *testing.T) {
+func TestRegistry48ToolsAllHandled(t *testing.T) {
 	s, _ := newTestServer(t)
-	if len(Tools) != 47 {
-		t.Fatalf("tools=%d want 47", len(Tools))
+	if len(Tools) != 48 {
+		t.Fatalf("tools=%d want 48", len(Tools))
 	}
 	for _, tool := range Tools {
 		if _, ok := s.handlers[tool.Name]; !ok {
@@ -41,7 +43,7 @@ func TestRegistry47ToolsAllHandled(t *testing.T) {
 	}
 	resp := s.Handle(map[string]any{"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": map[string]any{}})
 	tools := resp["result"].(map[string]any)["tools"].([]map[string]any)
-	if len(tools) != 47 {
+	if len(tools) != 48 {
 		t.Fatalf("tools/list=%d", len(tools))
 	}
 	resp = s.Handle(map[string]any{"jsonrpc": "2.0", "id": 3, "method": "initialize", "params": map[string]any{}})
@@ -74,11 +76,19 @@ func TestMissionLifecycleDeliveryGate(t *testing.T) {
 	}
 	full := filepath.Join(ws, reportPath)
 	os.MkdirAll(filepath.Dir(full), 0o755)
-	os.WriteFile(full, []byte("# Report\nVerdict: ok\nEvidence: synthetic\nRisks: none\nNext step: verify\n"), 0o644)
+	reportBytes := []byte("# Report\nVerdict: ok\nEvidence: synthetic\nRisks: none\nNext step: verify\n")
+	os.WriteFile(full, reportBytes, 0o644)
+	reportSum := sha256.Sum256(reportBytes)
+	logBytes := []byte("ok synthetic\n")
+	os.WriteFile(filepath.Join(ws, "test.log"), logBytes, 0o644)
+	logSum := sha256.Sum256(logBytes)
 	call(t, s, "workflow_mission_submit_verification", map[string]any{
-		"mission_id": "M-1", "batch_id": "b1",
+		"mission_id": "M-1", "batch_id": "b1", "actor": "producer",
 		"result": map[string]any{"diff": []any{"d"}, "tests": []any{"t"},
-			"risks": []any{"r"}, "next_step": "n", "report": reportPath}})
+			"test_evidence": []any{map[string]any{"command": "go test ./...", "exit_code": float64(0),
+				"log_path": "test.log", "output_sha256": hex.EncodeToString(logSum[:])}},
+			"risks": []any{"r"}, "next_step": "n", "report": reportPath,
+			"report_sha256": hex.EncodeToString(reportSum[:])}})
 	// Producer cannot complete own mission.
 	resp = s.Handle(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
 		"params": map[string]any{"name": "workflow_mission_complete",
@@ -110,7 +120,9 @@ func TestDelegateFlowAndBlockerInbox(t *testing.T) {
 	reportPath := prep["report_path"].(string)
 	full := filepath.Join(ws, reportPath)
 	os.MkdirAll(filepath.Dir(full), 0o755)
-	os.WriteFile(full, []byte("Verdict ok. Evidence synthetic. Risks none. Next step review.\n"), 0o644)
+	delegateReport := []byte("Verdict ok. Evidence synthetic. Risks none. Next step review.\n")
+	os.WriteFile(full, delegateReport, 0o644)
+	delegateSum := sha256.Sum256(delegateReport)
 	status := call(t, s, "workflow_delegate_status", map[string]any{"mission_id": "D-1"})
 	if status["status"] != "ready" {
 		t.Fatalf("status %v", status)
@@ -118,8 +130,11 @@ func TestDelegateFlowAndBlockerInbox(t *testing.T) {
 	out := call(t, s, "workflow_delegate_report", map[string]any{
 		"mission_id": "D-1", "batch_id": "delegated",
 		"report": map[string]any{"outcome": "in-verification", "summary": "ok",
-			"diff": []any{"d"}, "tests": []any{"t"}, "risks": []any{"r"},
-			"next_step": "review", "files_changed": []any{reportPath}}})
+			"diff": []any{"d"}, "tests": []any{"t"},
+			"test_evidence": []any{map[string]any{"command": "go test ./...", "exit_code": float64(0)}},
+			"risks":         []any{"r"},
+			"next_step":     "review", "files_changed": []any{reportPath},
+			"report": reportPath, "report_sha256": hex.EncodeToString(delegateSum[:])}})
 	if out["accepted"] != true || out["status"] != "in-verification" {
 		t.Fatalf("delegate report %v", out)
 	}

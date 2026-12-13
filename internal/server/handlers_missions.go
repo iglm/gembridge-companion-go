@@ -91,15 +91,39 @@ func (c *Companion) hMissionList(args map[string]any) (map[string]any, error) {
 		}
 		wanted = &st
 	}
+	// Context hygiene: bounded page with declared omission, and a
+	// compact form that drops history/parameters/findings detail.
+	// Counts stay exact; nothing is silently truncated.
+	limit := intOr(args["limit"], 200)
+	if limit < 1 {
+		limit = 1
+	}
+	if limit > 1000 {
+		limit = 1000
+	}
+	offset := intOr(args["offset"], 0)
+	if offset < 0 {
+		offset = 0
+	}
+	compact := boolVal(args["compact"])
 	missions := []map[string]any{}
 	summaries := map[string]any{}
+	matched := 0
 	for _, b := range sortedKeys(q.Batches) {
 		if batchID != "" && b != batchID {
 			continue
 		}
 		for _, m := range q.Batches[b] {
 			if wanted == nil || m.Status == *wanted {
-				missions = append(missions, missionDict(m))
+				matched++
+				if matched <= offset || len(missions) >= limit {
+					continue
+				}
+				if compact {
+					missions = append(missions, compactMissionDict(m))
+				} else {
+					missions = append(missions, missionDict(m))
+				}
 			}
 		}
 		summary := q.BatchSummary(b)
@@ -108,11 +132,38 @@ func (c *Companion) hMissionList(args map[string]any) (map[string]any, error) {
 			counts[statusInternalToEN[missionqueue.Status(k)]] = v
 		}
 		summary["status_counts"] = counts
+		delete(summary, "transition_log") // global tail, not per-list context
 		summaries[b] = summary
+	}
+	omitted := matched - offset - len(missions)
+	if omitted < 0 {
+		omitted = 0
 	}
 	return conditionalPayload(map[string]any{
 		"data_notice": dataNotice, "missions": missions,
-		"batches": summaries, "mission_count": len(missions)}, args["known_etag"]), nil
+		"batches": summaries, "mission_count": len(missions),
+		"matched_total": matched, "omitted": omitted,
+		"limit": limit, "offset": offset, "compact": compact}, args["known_etag"]), nil
+}
+
+// compactMissionDict is the context-light mission form: identity,
+// status, owner, objective and counts. Detail stays one dossier call
+// away instead of riding in every list response.
+func compactMissionDict(m *missionqueue.Mission) map[string]any {
+	open := 0
+	for _, f := range m.Findings {
+		if f["status"] == "open" {
+			open++
+		}
+	}
+	return map[string]any{
+		"mission_id": m.MissionID, "batch_id": m.BatchID,
+		"mission_ref": MissionRef(m.MissionID, m.BatchID),
+		"title":       m.Title, "objective": m.Objective,
+		"status": statusInternalToEN[m.Status], "owner": m.Owner,
+		"submitted_by": m.SubmittedBy, "open_findings": open,
+		"deliverables": len(m.Deliverables), "updated_at": m.UpdatedAt,
+	}
 }
 
 func (c *Companion) nextReady(q *missionqueue.BatchQueue, batchID, owner string) *missionqueue.Mission {
@@ -242,8 +293,8 @@ func (c *Companion) transitionLocked(q *missionqueue.BatchQueue, args map[string
 	}
 	if target == missionqueue.EnCurso && mission.Status == missionqueue.EnVerificacion {
 		verifier := strings.TrimSpace(strOr(args["verifier"], strVal(args["actor"])))
-		if verifier == "" || verifier == mission.Owner {
-			return nil, fmt.Errorf("rejection requires verifier different from producer")
+		if err := requireDistinctVerifier(mission, verifier); err != nil {
+			return nil, fmt.Errorf("rejection: %w", err)
 		}
 		mission.ReviewRounds++
 		findings, err := features.NormalizeFindings(args["findings"], mission.ReviewRounds)
@@ -259,14 +310,31 @@ func (c *Companion) transitionLocked(q *missionqueue.BatchQueue, args map[string
 			return nil, fmt.Errorf("delivery gate rejected submission: %s",
 				strings.Join(strList(validation["errors"]), "; "))
 		}
+		mission.SubmittedBy = strings.TrimSpace(strOr(args["actor"], mission.Owner))
 	}
 	if target == missionqueue.Terminada {
 		verifier := strings.TrimSpace(strOr(args["verifier"], strVal(args["actor"])))
-		if verifier == "" {
-			return nil, fmt.Errorf("Completing a mission requires 'verifier': the producer cannot approve their own work.")
+		if err := requireDistinctVerifier(mission, verifier); err != nil {
+			return nil, err
 		}
-		if verifier == mission.Owner {
-			return nil, fmt.Errorf("Producer '%s' cannot verify their own mission; a different verifier is required.", mission.Owner)
+		// Re-run the evidence gate at completion against the recorded
+		// result, not only at submission: a mission that entered
+		// verification before this gate existed (or whose files were
+		// swapped) cannot close on stale validation.
+		if mission.Result != nil {
+			resultMap := map[string]any{
+				"report": "", "report_sha256": "",
+				"test_evidence": testEvidenceMaps(mission.Result.TestEvidence)}
+			if mission.Result.Report != nil {
+				resultMap["report"] = *mission.Result.Report
+			}
+			if mission.Result.ReportSHA256 != nil {
+				resultMap["report_sha256"] = *mission.Result.ReportSHA256
+			}
+			if recheck := c.validateDelivery(mission, resultMap); !boolVal(recheck["ok"]) {
+				return nil, fmt.Errorf("evidence gate recheck failed at completion: %s",
+					strings.Join(strList(recheck["errors"]), "; "))
+			}
 		}
 		ok, errs, err := q.VerifyMission(batchID, missionID)
 		if err != nil {
@@ -302,8 +370,28 @@ func (c *Companion) transitionLocked(q *missionqueue.BatchQueue, args map[string
 				openBlockers = append(openBlockers, f)
 			}
 		}
-		if len(openBlockers) > 0 && strVal(args["verifier_note"]) == "" {
-			return nil, fmt.Errorf("open blocker/major findings require verifier_note waiving them: %v", openBlockers)
+		if len(openBlockers) > 0 {
+			// Waiving is explicit per finding, never a generic note:
+			// args.waivers = [{finding_id, reason}] must cover every
+			// open blocker/major with a substantive reason, and the
+			// waiver is recorded in history for audit.
+			waived := map[string]string{}
+			for _, w := range mapList(args["waivers"]) {
+				waived[strVal(w["finding_id"])] = strings.TrimSpace(strVal(w["reason"]))
+			}
+			var unwaived []string
+			for _, f := range openBlockers {
+				if reason, ok := waived[strVal(f["id"])]; !ok || len(reason) < 20 {
+					unwaived = append(unwaived, strVal(f["id"]))
+				}
+			}
+			if len(unwaived) > 0 {
+				return nil, fmt.Errorf("open blocker/major findings %v require explicit waivers [{finding_id, reason>=20 chars}]", unwaived)
+			}
+			for _, f := range openBlockers {
+				mission.RecordEvent("finding_waived",
+					fmt.Sprintf("%s waived by %s: %s", f["id"], verifier, waived[strVal(f["id"])]))
+			}
 		}
 	}
 	previous := mission.Status
@@ -326,6 +414,13 @@ func (c *Companion) transitionLocked(q *missionqueue.BatchQueue, args map[string
 		"from": statusInternalToEN[previous], "to": statusInternalToEN[target],
 		"actor":        strOr(args["actor"], strOr(args["verifier"], mission.Owner)),
 		"operation_id": opVal, "report_sha256": reportSHA})
+	// Bounded audit tail: full history lives per mission; the global
+	// log keeps the most recent transitions so the queue file and any
+	// context loading it stay proportional.
+	const maxTransitionLog = 500
+	if len(q.TransitionLog) > maxTransitionLog {
+		q.TransitionLog = q.TransitionLog[len(q.TransitionLog)-maxTransitionLog:]
+	}
 	return map[string]any{"mission": missionDict(mission), "revision": q.Revision + 1}, nil
 }
 
@@ -375,7 +470,9 @@ func (c *Companion) hMissionHeartbeat(args map[string]any) (map[string]any, erro
 		}
 		mission.ClaimLease = map[string]any{"owner": actor, "heartbeat_at": missionqueue.UTCNowISO(),
 			"expires_at": time.Now().UTC().Add(time.Duration(ttl) * time.Second).Format(time.RFC3339Nano)}
-		mission.RecordEvent("heartbeat", "Lease renewed by "+actor)
+		// No history event per heartbeat: the lease itself is the
+		// record. History is for state changes, not liveness churn.
+		mission.UpdatedAt = missionqueue.UTCNowISO()
 		return map[string]any{"mission_id": mission.MissionID, "batch_id": batchID,
 			"claim_lease": mission.ClaimLease}, nil
 	})
@@ -494,4 +591,45 @@ func (c *Companion) hAttachmentManifest(args map[string]any) (map[string]any, er
 	return map[string]any{"attachments": entries, "count": len(entries),
 		"ready_to_send": len(unconfirmed) == 0, "unconfirmed_preview": unconfirmed,
 		"note": "fail-closed: do not send while preview is unconfirmed"}, nil
+}
+
+// sameActor compares actor identities case/space-insensitively so
+// "Producer" or " producer " cannot pose as a different verifier.
+// Identity is still self-declared at this layer: binding it to an
+// authenticated principal belongs to GemBridge (OAuth client), and
+// that limit is documented instead of papered over.
+func sameActor(a, b string) bool {
+	return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b)) &&
+		strings.TrimSpace(a) != ""
+}
+
+// requireDistinctVerifier enforces verifier != producer (owner),
+// claim-lease holder and submitter.
+func requireDistinctVerifier(mission *missionqueue.Mission, verifier string) error {
+	if strings.TrimSpace(verifier) == "" {
+		return fmt.Errorf("requires 'verifier': the producer cannot approve their own work")
+	}
+	if sameActor(verifier, mission.Owner) {
+		return fmt.Errorf("producer '%s' cannot verify their own mission; a different verifier is required", mission.Owner)
+	}
+	if mission.ClaimLease != nil && sameActor(verifier, strVal(mission.ClaimLease["owner"])) {
+		return fmt.Errorf("claim-lease holder '%s' cannot verify this mission; a different verifier is required", mission.ClaimLease["owner"])
+	}
+	if sameActor(verifier, mission.SubmittedBy) {
+		return fmt.Errorf("submitter '%s' cannot verify this mission; a different verifier is required", mission.SubmittedBy)
+	}
+	return nil
+}
+
+func testEvidenceMaps(items []missionqueue.TestEvidence) []any {
+	out := []any{}
+	for _, te := range items {
+		entry := map[string]any{"command": te.Command,
+			"log_path": te.LogPath, "output_sha256": te.OutputSHA256}
+		if te.ExitCode != nil {
+			entry["exit_code"] = float64(*te.ExitCode)
+		}
+		out = append(out, entry)
+	}
+	return out
 }

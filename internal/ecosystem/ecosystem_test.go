@@ -126,3 +126,20 @@ func TestStartupPackBudgetAndPointers(t *testing.T) {
 		t.Fatalf("over-budget pack must trim and declare it: bytes=%d", big.Bytes)
 	}
 }
+
+func TestStartupPackDedupesRulesAndPointers(t *testing.T) {
+	pack := BuildStartupPack(
+		[]string{"Verificador distinto", "verificador distinto ", "Cola primero"},
+		"1 en curso",
+		[]Pointer{{Title: "Cerebro", Ref: "repo/cerebro"}, {Title: "Cerebro bis", Ref: "repo/cerebro"}},
+		40000)
+	if len(pack.Pointers) != 1 {
+		t.Fatalf("pointers=%v", pack.Pointers)
+	}
+	if n := strings.Count(strings.ToLower(pack.Text), "verificador distinto"); n != 1 {
+		t.Fatalf("rule duplicated %d times in pack", n)
+	}
+	if pack.Bytes > pack.Budget {
+		t.Fatalf("bytes=%d budget=%d", pack.Bytes, pack.Budget)
+	}
+}

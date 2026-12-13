@@ -210,14 +210,29 @@ func BlockerFromMap(data map[string]any, strict bool) (*Blocker, error) {
 	return b, nil
 }
 
+// TestEvidence is one executed-test record. Free-text "tests" lines are
+// a claim; this is the checkable form: the exact command, its exit code
+// and, when a log file is kept in the workspace, its path and SHA-256 so
+// the server can re-hash the log instead of trusting the declaration.
+// The companion never runs the command itself (allow_shell=false in the
+// GemBridge environment): execution happens wherever the producer works,
+// verification of the record happens here.
+type TestEvidence struct {
+	Command      string `json:"command"`
+	ExitCode     *int   `json:"exit_code"`
+	LogPath      string `json:"log_path,omitempty"`
+	OutputSHA256 string `json:"output_sha256,omitempty"`
+}
+
 type Result struct {
-	Diff         []string `json:"diff"`
-	Tests        []string `json:"tests"`
-	Risks        []string `json:"risks"`
-	NextStep     string   `json:"next_step"`
-	Report       *string  `json:"report"`
-	ReportSHA256 *string  `json:"report_sha256"`
-	RecordedAt   string   `json:"recorded_at"`
+	Diff         []string       `json:"diff"`
+	Tests        []string       `json:"tests"`
+	TestEvidence []TestEvidence `json:"test_evidence,omitempty"`
+	Risks        []string       `json:"risks"`
+	NextStep     string         `json:"next_step"`
+	Report       *string        `json:"report"`
+	ReportSHA256 *string        `json:"report_sha256"`
+	RecordedAt   string         `json:"recorded_at"`
 }
 
 func cleanList(v any) []string {
@@ -254,6 +269,32 @@ func ResultFromMap(data map[string]any) (*Result, error) {
 	if s := strings.ToLower(strings.TrimSpace(str(data["report_sha256"]))); s != "" {
 		r.ReportSHA256 = &s
 	}
+	// Tolerant parse: legacy results without test_evidence still load.
+	// The delivery gate (server.validateDelivery) is what requires it
+	// for new submissions and completions, so old queues never brick.
+	for _, item := range anyList(data["test_evidence"]) {
+		entry, ok := item.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("result.test_evidence entries must be objects {command, exit_code, log_path?, output_sha256?}")
+		}
+		te := TestEvidence{
+			Command:      strings.TrimSpace(str(entry["command"])),
+			LogPath:      strings.TrimSpace(str(entry["log_path"])),
+			OutputSHA256: strings.ToLower(strings.TrimSpace(str(entry["output_sha256"]))),
+		}
+		if te.Command == "" {
+			return nil, fmt.Errorf("result.test_evidence entry requires non-empty 'command'")
+		}
+		if v, present := entry["exit_code"]; present && v != nil {
+			f, isNum := v.(float64)
+			if !isNum {
+				return nil, fmt.Errorf("result.test_evidence exit_code must be a number")
+			}
+			code := int(f)
+			te.ExitCode = &code
+		}
+		r.TestEvidence = append(r.TestEvidence, te)
+	}
 	if r.RecordedAt == "" {
 		r.RecordedAt = UTCNowISO()
 	}
@@ -280,13 +321,18 @@ type Mission struct {
 	Findings           []map[string]any `json:"findings"`
 	ReviewRounds       int              `json:"review_rounds"`
 	ClaimLease         map[string]any   `json:"claim_lease"`
-	LeaseRecoveries    int              `json:"lease_recoveries,omitempty"`
-	Attachments        []map[string]any `json:"attachments"`
-	ReadRoots          []string         `json:"read_roots"`
-	OperationIDs       []string         `json:"operation_ids"`
-	CreatedAt          string           `json:"created_at"`
-	UpdatedAt          string           `json:"updated_at"`
-	History            []map[string]any `json:"history"`
+	// SubmittedBy records who submitted the mission for verification so
+	// completion can require verifier != owner, lease holder and
+	// submitter. Additive field: old queues load with it empty.
+	SubmittedBy     string           `json:"submitted_by,omitempty"`
+	LeaseRecoveries int              `json:"lease_recoveries,omitempty"`
+	Attachments     []map[string]any `json:"attachments"`
+	ReadRoots       []string         `json:"read_roots"`
+	OperationIDs    []string         `json:"operation_ids"`
+	CreatedAt       string           `json:"created_at"`
+	UpdatedAt       string           `json:"updated_at"`
+	History         []map[string]any `json:"history"`
+	HistoryDropped  int              `json:"history_dropped,omitempty"`
 }
 
 func NewMission(id, batch, templateID, title, objective string) *Mission {
@@ -302,12 +348,26 @@ func NewMission(id, batch, templateID, title, objective string) *Mission {
 	}
 }
 
+// MaxHistoryEvents bounds per-mission history so heartbeat/lease churn
+// cannot inflate the queue file and every context that loads it. The
+// creation event and the most recent events are kept; dropped count is
+// recorded, never silent.
+const MaxHistoryEvents = 100
+
 func (m *Mission) RecordEvent(eventType, detail string) {
 	m.UpdatedAt = UTCNowISO()
 	m.History = append(m.History, map[string]any{
 		"timestamp": UTCNowISO(), "event": eventType,
 		"status": string(m.Status), "detail": detail,
 	})
+	if len(m.History) > MaxHistoryEvents {
+		drop := len(m.History) - MaxHistoryEvents
+		kept := make([]map[string]any, 0, MaxHistoryEvents)
+		kept = append(kept, m.History[0])
+		kept = append(kept, m.History[1+drop:]...)
+		m.History = kept
+		m.HistoryDropped += drop
+	}
 }
 
 func (m *Mission) ToMap() map[string]any {
@@ -568,6 +628,25 @@ func (q *BatchQueue) VerifyMission(batchID, missionID string) (bool, []string, e
 			if strings.TrimSpace(m.Result.NextStep) == "" {
 				errs = append(errs, "result.next_step vacio")
 			}
+			// Evidence must be bound, not just declared: a report path
+			// with its SHA-256 and at least one executed test with
+			// exit_code 0. Legacy missions closed before this gate are
+			// flagged here (audit) instead of silently passing.
+			if m.Result.Report == nil || strings.TrimSpace(*m.Result.Report) == "" {
+				errs = append(errs, "result.report ausente (evidencia no enlazada)")
+			}
+			if m.Result.ReportSHA256 == nil || !isSHA256Hex(*m.Result.ReportSHA256) {
+				errs = append(errs, "result.report_sha256 ausente o invalido")
+			}
+			passed := 0
+			for _, te := range m.Result.TestEvidence {
+				if te.ExitCode != nil && *te.ExitCode == 0 && strings.TrimSpace(te.Command) != "" {
+					passed++
+				}
+			}
+			if passed == 0 {
+				errs = append(errs, "result.test_evidence sin prueba ejecutada con exit_code 0")
+			}
 		}
 	}
 	return len(errs) == 0, errs, nil
@@ -741,6 +820,13 @@ func parseQueue(rawBytes []byte) (*BatchQueue, error) {
 	}
 	return q, nil
 }
+
+var sha256HexRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// IsSHA256Hex reports whether s is a lowercase hex SHA-256 digest.
+func IsSHA256Hex(s string) bool { return sha256HexRe.MatchString(s) }
+
+func isSHA256Hex(s string) bool { return IsSHA256Hex(s) }
 
 func str(v any) string {
 	if v == nil {

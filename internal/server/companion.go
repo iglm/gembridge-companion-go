@@ -196,20 +196,111 @@ func (c *Companion) normalizeDeliverables(raw any, missionID, owner string) ([]m
 	return out, nil
 }
 
+// validateTestEvidence checks the executed-test record: at least one
+// entry with a non-empty command and exit_code 0. When log_path is
+// given, the log must exist in the workspace and, when output_sha256
+// is given, re-hash to exactly that digest. The command itself is
+// never run here (allow_shell=false); a fabricated record with no log
+// is still possible, which is why the verifier remains a different
+// actor and the log-backed form is the recommended one.
+func (c *Companion) validateTestEvidence(result map[string]any) []string {
+	if result == nil {
+		return []string{"result.test_evidence is required: at least one executed test {command, exit_code: 0, log_path?, output_sha256?}"}
+	}
+	raw, ok := result["test_evidence"].([]any)
+	if !ok || len(raw) == 0 {
+		return []string{"result.test_evidence is required: at least one executed test {command, exit_code: 0, log_path?, output_sha256?}"}
+	}
+	var errs []string
+	passed := 0
+	for i, item := range raw {
+		entry, ok := item.(map[string]any)
+		if !ok {
+			errs = append(errs, fmt.Sprintf("result.test_evidence[%d] must be an object", i))
+			continue
+		}
+		if strings.TrimSpace(strVal(entry["command"])) == "" {
+			errs = append(errs, fmt.Sprintf("result.test_evidence[%d].command is required", i))
+			continue
+		}
+		code, isNum := entry["exit_code"].(float64)
+		if !isNum {
+			errs = append(errs, fmt.Sprintf("result.test_evidence[%d].exit_code is required (number)", i))
+			continue
+		}
+		if int(code) != 0 {
+			errs = append(errs, fmt.Sprintf("result.test_evidence[%d] exit_code=%d: a failing test does not pass the gate", i, int(code)))
+			continue
+		}
+		passed++
+		logPath := strings.TrimSpace(strVal(entry["log_path"]))
+		declared := strings.ToLower(strings.TrimSpace(strVal(entry["output_sha256"])))
+		if declared != "" && !missionqueue.IsSHA256Hex(declared) {
+			errs = append(errs, fmt.Sprintf("result.test_evidence[%d].output_sha256 is not a SHA-256 hex digest", i))
+			continue
+		}
+		if logPath != "" {
+			p, err := c.workspacePath(logPath)
+			if err != nil {
+				errs = append(errs, err.Error())
+				continue
+			}
+			digest, err := features.SHA256Stream(p)
+			if err != nil {
+				errs = append(errs, "test log missing in workspace: "+logPath)
+				continue
+			}
+			if declared != "" && declared != digest {
+				errs = append(errs, "test log hash mismatch: "+logPath)
+			}
+		}
+	}
+	if passed == 0 && len(errs) == 0 {
+		errs = append(errs, "result.test_evidence has no passing executed test")
+	}
+	return errs
+}
+
+// validateDelivery is the evidence gate. It runs entirely on the
+// server/workspace side: declared deliverables must exist, be non-empty
+// and hash to the declared values; the structured result must bind its
+// report path + SHA-256 to the declared report deliverable; and at
+// least one executed test (command + exit_code 0, log re-hashed when a
+// log_path is given) must be recorded. It never executes anything:
+// with allow_shell=false, execution belongs to the producer's machine
+// or device and this gate only checks the record against real files.
 func (c *Companion) validateDelivery(m *missionqueue.Mission, result map[string]any) map[string]any {
-	if len(m.Deliverables) == 0 {
-		return map[string]any{"checked_at": missionqueue.UTCNowISO(), "ok": true, "legacy": true,
-			"note": "mission predates declared deliverables", "deliverables": []any{}, "errors": []string{}}
+	deliverables := m.Deliverables
+	if len(deliverables) == 0 {
+		// Legacy missions predate declared deliverables. They no longer
+		// pass on declaration alone: the result must name its report,
+		// which is then checked like any declared report deliverable.
+		report := ""
+		if result != nil {
+			report = strings.TrimSpace(strVal(result["report"]))
+		}
+		if report == "" {
+			return map[string]any{"checked_at": missionqueue.UTCNowISO(), "ok": false, "legacy": true,
+				"note":         "legacy mission without declared deliverables must bind result.report + result.report_sha256 + result.test_evidence",
+				"deliverables": []any{},
+				"errors":       []string{"legacy mission without declared deliverables and without result.report: declared evidence does not pass the gate"}}
+		}
+		deliverables = []map[string]any{{"path": report, "kind": "report"}}
 	}
 	errors := []string{}
 	checked := []map[string]any{}
 	reportPaths := []string{}
-	for _, d := range m.Deliverables {
+	for _, d := range deliverables {
 		if d["kind"] == "report" {
 			reportPaths = append(reportPaths, strVal(d["path"]))
 		}
 	}
-	if result != nil && strVal(result["report"]) != "" {
+	// Report binding is mandatory, not optional: the result must name
+	// the declared report deliverable and its SHA-256. A result that
+	// only declares diff/tests/risks in chat text does not pass.
+	if result == nil || strings.TrimSpace(strVal(result["report"])) == "" {
+		errors = append(errors, "result.report is required and must be the declared report deliverable")
+	} else {
 		found := false
 		for _, p := range reportPaths {
 			if strings.TrimSpace(strVal(result["report"])) == p {
@@ -220,7 +311,11 @@ func (c *Companion) validateDelivery(m *missionqueue.Mission, result map[string]
 			errors = append(errors, fmt.Sprintf("result.report %q is not the declared report deliverable %v", result["report"], reportPaths))
 		}
 	}
-	for _, d := range m.Deliverables {
+	if result == nil || !missionqueue.IsSHA256Hex(strings.ToLower(strings.TrimSpace(strVal(result["report_sha256"])))) {
+		errors = append(errors, "result.report_sha256 is required (64-char lowercase hex SHA-256 of the report)")
+	}
+	errors = append(errors, c.validateTestEvidence(result)...)
+	for _, d := range deliverables {
 		rel := strVal(d["path"])
 		entry := map[string]any{"path": rel, "kind": strOr(d["kind"], "file"), "validators": []map[string]any{}}
 		path, err := c.workspacePath(rel)
@@ -229,17 +324,42 @@ func (c *Companion) validateDelivery(m *missionqueue.Mission, result map[string]
 			checked = append(checked, entry)
 			continue
 		}
-		data, err := os.ReadFile(path)
-		if err != nil {
+		info, err := os.Stat(path)
+		if err != nil || info.IsDir() {
 			errors = append(errors, fmt.Sprintf("deliverable missing in workspace: %s (chat-only delivery does not count; save the full report there)", rel))
 			checked = append(checked, entry)
 			continue
 		}
-		sum := sha256.Sum256(data)
-		digest := hex.EncodeToString(sum[:])
-		entry["bytes"] = len(data)
+		// Bounded memory: binary/file deliverables (APK, MSIX, ZIP) are
+		// hashed by streaming, never loaded whole. Text kinds keep the
+		// content validators but refuse absurd sizes instead of OOM.
+		const maxTextDeliverable = 16 << 20
+		kind := strOr(d["kind"], "file")
+		var data []byte
+		var digest string
+		if kind == "file" || info.Size() > maxTextDeliverable {
+			digest, err = features.SHA256Stream(path)
+			if err != nil {
+				errors = append(errors, "deliverable unreadable: "+rel)
+				checked = append(checked, entry)
+				continue
+			}
+			if kind != "file" {
+				errors = append(errors, fmt.Sprintf("text deliverable %s is %d bytes, over the %d-byte validation cap", rel, info.Size(), maxTextDeliverable))
+			}
+		} else {
+			data, err = os.ReadFile(path)
+			if err != nil {
+				errors = append(errors, fmt.Sprintf("deliverable missing in workspace: %s (chat-only delivery does not count; save the full report there)", rel))
+				checked = append(checked, entry)
+				continue
+			}
+			sum := sha256.Sum256(data)
+			digest = hex.EncodeToString(sum[:])
+		}
+		entry["bytes"] = info.Size()
 		entry["sha256"] = digest
-		if len(strings.TrimSpace(string(data))) == 0 {
+		if info.Size() == 0 || (data != nil && len(strings.TrimSpace(string(data))) == 0) {
 			errors = append(errors, "deliverable is empty: "+rel)
 		}
 		if declared := strVal(d["sha256"]); declared != "" && declared != digest {
@@ -307,12 +427,20 @@ func (c *Companion) validateDelivery(m *missionqueue.Mission, result map[string]
 				errors = append(errors, "json deliverable does not parse: "+rel)
 			}
 		}
-		guard := qualitytools.PrivacyGuard([]string{path}, nil)
-		clean := boolVal(guard["clean"])
-		validators = append(validators, map[string]any{"name": "privacy_guard", "ok": clean,
-			"scanned_files": guard["scanned_files"], "findings": guard["findings"]})
-		if !clean {
-			errors = append(errors, "privacy_guard not clean for "+rel)
+		if kind == "file" || info.Size() > maxTextDeliverable {
+			// Line-based secret scanning a binary package would load it
+			// whole and prove little; the hash above is the binding
+			// check for packages. Declared, never silent.
+			validators = append(validators, map[string]any{"name": "privacy_guard", "ok": true,
+				"skipped": "binary_or_large_deliverable", "scanned_files": 0, "findings": []any{}})
+		} else {
+			guard := qualitytools.PrivacyGuard([]string{path}, nil)
+			clean := boolVal(guard["clean"])
+			validators = append(validators, map[string]any{"name": "privacy_guard", "ok": clean,
+				"scanned_files": guard["scanned_files"], "findings": guard["findings"]})
+			if !clean {
+				errors = append(errors, "privacy_guard not clean for "+rel)
+			}
 		}
 		entry["validators"] = validators
 		checked = append(checked, entry)

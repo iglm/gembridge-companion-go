@@ -28,3 +28,18 @@ jobs:
         run: go run ./cmd/gembridge-companion-go ecosystem
       - name: Queue brief smoke test
         run: go run ./cmd/gembridge-companion-go queue-brief --state-dir /tmp/gembridge-companion-ci --markdown
+      - name: Package check smoke test (device proof still owed)
+        run: |
+          python3 - <<'PY'
+          import json
+          h = "a" * 64
+          json.dump({"platform":"xbox","package_name":"LucasMateo.CerezaRoja","publisher":"Lucas Mateo Tabares Franco","version":"1.0.1","version_code":2,"previous_version":"1.0.0","previous_version_code":1,"artifact_name":"CerezaRoja.msix","artifact_bytes":123456,"artifact_sha256":h,"assets":[{"kind":"icon","name":"icon.png","width":512,"height":512,"bytes":100,"sha256":h},{"kind":"splash","name":"splash.png","width":1920,"height":1080,"bytes":100,"sha256":h},{"kind":"screenshot","name":"shot.png","width":1920,"height":1080,"bytes":100,"sha256":h}]}, open("/tmp/pkg.json","w"))
+          PY
+          go build -o /tmp/gembridge-companion-go ./cmd/gembridge-companion-go
+          set +e
+          /tmp/gembridge-companion-go package-check /tmp/pkg.json > /tmp/pkg-out.json
+          code=$?
+          set -e
+          test "$code" -eq 2
+          grep -q '"server_ok": true' /tmp/pkg-out.json
+          grep -q '"stage": "device-proof"' /tmp/pkg-out.json

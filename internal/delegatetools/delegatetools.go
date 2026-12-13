@@ -30,6 +30,8 @@ const (
 var ReportFields = map[string]bool{
 	"outcome": true, "summary": true, "diff": true, "tests": true,
 	"risks": true, "next_step": true, "files_changed": true, "blocker": true,
+	// Evidence binding, checked mechanically by the delivery gate:
+	"report": true, "report_sha256": true, "test_evidence": true,
 }
 
 // pyStr renders a value the way Python str() would for the scalars that
@@ -409,6 +411,20 @@ func ValidateDelegateReport(report any, maxReportBytes int) (map[string]any, err
 		}
 		if nextStep == "" {
 			normalized["next_step"] = "Unblock via " + unblockedBy
+		}
+	}
+	// Evidence binding passes through untouched; the server delivery
+	// gate re-hashes the report/log files, so shape is all that is
+	// checked here.
+	if outcome == "in-verification" {
+		if s, ok := dict["report"].(string); ok {
+			normalized["report"] = strings.TrimSpace(s)
+		}
+		if s, ok := dict["report_sha256"].(string); ok {
+			normalized["report_sha256"] = strings.ToLower(strings.TrimSpace(s))
+		}
+		if te, ok := dict["test_evidence"].([]any); ok {
+			normalized["test_evidence"] = te
 		}
 	}
 	canonical, err := pyJSON(normalized)

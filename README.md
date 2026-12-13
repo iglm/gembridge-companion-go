@@ -4,7 +4,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square" alt="License: MIT"></a>
   <a href="https://github.com/iglm/gembridge-companion-go/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/iglm/gembridge-companion-go/ci.yml?style=flat-square&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/Go-1.22-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.22">
-  <img src="https://img.shields.io/badge/estado-v0.6.0--gembridge--v0.12.0-green?style=flat-square" alt="Estado: experimental">
+  <img src="https://img.shields.io/badge/estado-v0.7.0--gembridge--v0.12.0-green?style=flat-square" alt="Estado: experimental">
 </p>
 
 <p align="center"><strong>Español</strong> · <a href="https://lucasmateo.cloud">lucasmateo.cloud</a> · <a href="https://github.com/iglm">Perfil de Lucas Mateo Tabares Franco</a></p>
@@ -13,16 +13,18 @@
 
 Companion en **Go** para GemBridge, de **Lucas Mateo Tabares Franco**.
 Proyecto independiente y público con **paridad completa** frente al companion
-Python (`iglm/gembridge-companion` v0.5.1): **47 herramientas MCP
-`workflow_*`**, cola de misiones con compuerta de entrega, delegación
+Python (`iglm/gembridge-companion` v0.5.1): **48 herramientas MCP
+`workflow_*`**, cola de misiones con compuerta de evidencia, delegación
 zero-wait, cuotas, contexto, checkpoints y ops, en un binario único y solo
 biblioteca estándar. Se actualiza a la par con la rama original de GemBridge
 (obra de **mingzi206-gh**, licencia MIT) y con el companion Python.
 
-**Frontera dura:** este repositorio no toca producción. No se conecta al
-GemBridge en servicio, no usa sus emparejamientos, no lee su cola real y no
-contiene credenciales ni datos privados. Todo el código y los ejemplos son
-sintéticos.
+**Frontera dura:** el código de este repositorio no se conecta solo a
+producción ni contiene credenciales o datos privados; desplegarlo es
+decisión del operador con respaldo reversible. Tampoco ejecuta comandos
+ni controla consola, escritorio o celular (`allow_shell: false`): valida
+registros y archivos, y la ejecución real ocurre en la máquina o
+dispositivo del productor. Todo el código y los ejemplos son sintéticos.
 
 ## Arquitectura en una mirada
 
@@ -37,7 +39,20 @@ flowchart LR
     C --> H[Cuotas fail-closed]
 ```
 
-## Qué incluye hoy (v0.6.0, compatible con GemBridge v0.12.0)
+## Qué incluye hoy (v0.7.0, compatible con GemBridge v0.12.0)
+
+v0.7.0 (2026-12-13, ver
+[docs/auditoria-evidencia-paquetes-v070-2026-12-13.md](docs/auditoria-evidencia-paquetes-v070-2026-12-13.md)):
+compuerta de evidencia verificable —reporte enlazado por SHA-256 y
+prueba ejecutada registrada (`test_evidence`, log re-hasheado) para
+someter y para completar; misión legacy ya no pasa declarada; verificador
+distinto de productor, lease y quien sometió; exenciones por hallazgo—,
+higiene de contexto (lista acotada/compacta con omisión declarada,
+historial y log con tope, arranque sin duplicados) y preflight de
+paquetes Xbox/Windows/Android (`workflow_package_preflight` y CLI
+`package-check`) que separa lo que valida el servidor de la prueba en
+dispositivo final con evidencia. Producción sigue en v0.6.0 hasta
+redespliegue verificado.
 
 v0.6.0 (2026-12-13, ver
 [docs/compatibilidad-gembridge-v0120-2026-12-13.md](docs/compatibilidad-gembridge-v0120-2026-12-13.md)):
@@ -77,7 +92,7 @@ huérfanos, y `route-check` que distingue ruta sana de servicio en 5xx.
 
 | Paquete | Qué resuelve |
 |---|---|
-| `internal/server` | Servidor MCP JSON-RPC 2.0 por stdio: 47 herramientas `workflow_*`, modos read/write/mixed, compuerta de entrega, delegación |
+| `internal/server` | Servidor MCP JSON-RPC 2.0 por stdio: 48 herramientas `workflow_*`, modos read/write/mixed, compuerta de evidencia, delegación |
 | `internal/missionqueue` | Cola de tandas con máquina de estados, persistencia JSON schema v2, revisión, lock portable, reapertura enlazada |
 | `internal/companion` | Cola S/M/L con lease, heartbeat, bloqueos `B-*` y verificador distinto del productor |
 | `internal/contexttools` | Selector de contexto, perfil CSV, checkpoints diff/rollback, resume de sesión + CLI |
@@ -90,6 +105,7 @@ huérfanos, y `route-check` que distingue ruta sana de servicio en 5xx.
 | `internal/features` / `internal/evidence` / `internal/quota` | Adjuntos, criterios, dependencias, recibos SHA-256, cuota fail-closed |
 | `internal/ecosystem` | Mejoras de ecosistema v0.3.0: ignición honesta, reasignación de verificaciones, contención S/M/L una decisión, anti-ruido silencio sin novedad, memoria liviana de arranque ([docs](docs/mejoras-ecosistema.md)) |
 | `internal/queuebrief` | Resumen de cola en una llamada: conteos exactos, omisión declarada, presupuesto de bytes, decisión única |
+| `internal/packagecheck` | Preflight de paquetes Xbox/Windows/Android: identidad, versión creciente, artefacto y assets por hash; prueba en dispositivo separada con evidencia |
 | `internal/routehealth` | Chequeo de ruta pública con reintentos, backoff con jitter y clasificación de fallos; respuesta vacía no es servicio colgado ([incidente 2026-12-13](docs/incidente-ruta-externa-2026-12-13.md)) |
 | `cmd/gembridge-companion-go` | Binario único: servidor MCP (defecto), `version`, `demo` y `ecosystem` sintéticos, `context` CLI, `route-check` de ruta pública con reintentos y backoff |
 
@@ -104,6 +120,7 @@ go run ./cmd/gembridge-companion-go demo
 go run ./cmd/gembridge-companion-go ecosystem  # 5 políticas de ecosistema, datos sintéticos
 go run ./cmd/gembridge-companion-go queue-brief --markdown  # parte de cola en una hoja
 go run ./cmd/gembridge-companion-go route-check  # ruta pública GemBridge: reintentos con backoff, sin credenciales ni reclamos
+go run ./cmd/gembridge-companion-go package-check metadata.json  # preflight Xbox/Windows/Android: metadatos en servidor, prueba en dispositivo aparte
 # Servidor MCP stdio (mismos flags/env que el companion Python):
 go run ./cmd/gembridge-companion-go --state-dir ~/.gembridge-companion --workspace .
 ```
@@ -138,8 +155,11 @@ de GemBridge o del companion Python se revisa y se porta a la par.
 ## English summary
 
 Go companion for GemBridge by Lucas Mateo Tabares Franco, at full parity
-with the Python companion: 47 MCP workflow tools over stdio JSON-RPC 2.0,
-mission queue with mechanical delivery gate, zero-wait delegation, quota
+with the Python companion: 48 MCP workflow tools over stdio JSON-RPC 2.0,
+mission queue with a verifiable-evidence gate (hash-bound report plus
+executed-test record, distinct verifier), package preflight for
+Xbox/Windows/Android separating server metadata checks from on-device
+proof, zero-wait delegation, quota
 accounting, context tools and ops patterns. Standard library only, single
 binary. GemBridge itself is by mingzi206-gh (MIT); this companion tracks
 the original branch and never touches production without explicit orders.

@@ -20,6 +20,7 @@ import (
 	"github.com/iglm/gembridge-companion-go/internal/opspatterns"
 	"github.com/iglm/gembridge-companion-go/internal/opsruntime"
 	"github.com/iglm/gembridge-companion-go/internal/p1tools"
+	"github.com/iglm/gembridge-companion-go/internal/packagecheck"
 	"github.com/iglm/gembridge-companion-go/internal/qualitytools"
 	"github.com/iglm/gembridge-companion-go/internal/quotatools"
 )
@@ -1027,13 +1028,16 @@ func (c *Companion) hDelegateReport(args map[string]any) (map[string]any, error)
 			return out, nil
 		}
 		resultData := map[string]any{"diff": report["diff"], "tests": report["tests"],
-			"risks": report["risks"], "next_step": report["next_step"]}
+			"risks": report["risks"], "next_step": report["next_step"],
+			"report": report["report"], "report_sha256": report["report_sha256"],
+			"test_evidence": report["test_evidence"]}
 		validation := c.validateDelivery(mission, resultData)
 		mission.DeliveryValidation = validation
 		if !boolVal(validation["ok"]) {
 			return nil, fmt.Errorf("delivery gate rejected delegate report: %s",
 				strings.Join(strList(validation["errors"]), "; "))
 		}
+		mission.SubmittedBy = mission.Owner
 		if _, err := q.Transition(batchID, mission.MissionID, missionqueue.EnVerificacion, nil, resultData); err != nil {
 			return nil, err
 		}
@@ -1042,6 +1046,33 @@ func (c *Companion) hDelegateReport(args map[string]any) (map[string]any, error)
 		out["review_prompt"] = delegatetools.ReviewPrompt(mission.MissionID, batchID, meta, report)
 		return out, nil
 	})
+}
+
+// hPackagePreflight validates package metadata on the server side and
+// reports which device checks are still owed on the final device. It
+// installs and controls nothing.
+func (c *Companion) hPackagePreflight(args map[string]any) (map[string]any, error) {
+	raw, err := json.Marshal(args)
+	if err != nil {
+		return nil, err
+	}
+	var in packagecheck.Input
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return nil, fmt.Errorf("invalid package preflight input: %w", err)
+	}
+	res := packagecheck.Validate(in)
+	out, err := json.Marshal(res)
+	if err != nil {
+		return nil, err
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(out, &payload); err != nil {
+		return nil, err
+	}
+	payload["required_assets"] = packagecheck.RequiredAssets(res.Platform)
+	payload["required_device_checks"] = packagecheck.RequiredDeviceChecks(res.Platform)
+	payload["note"] = "server validates metadata only; device checks run on the final Xbox/Windows/Android device and return with evidence hashes"
+	return payload, nil
 }
 
 // Handlers maps every workflow_* tool name to its implementation.
@@ -1094,5 +1125,6 @@ func (c *Companion) Handlers() map[string]Handler {
 		"workflow_ops_observe":                 c.hOpsObserve,
 		"workflow_self_update_check":           c.hSelfUpdateCheck,
 		"workflow_queue_brief":                 c.hQueueBrief,
+		"workflow_package_preflight":           c.hPackagePreflight,
 	}
 }

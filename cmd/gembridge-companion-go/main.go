@@ -1,5 +1,5 @@
 // Command gembridge-companion-go is the Go companion for GemBridge:
-// a standalone stdio MCP server (47 workflow_* tools) ported from the
+// a standalone stdio MCP server (48 workflow_* tools) ported from the
 // Python companion, plus the original synthetic demo. It never touches
 // the production GemBridge service unless an operator points it at a
 // state directory of their own choosing.
@@ -18,6 +18,7 @@ import (
 	"github.com/iglm/gembridge-companion-go/internal/contexttools"
 	"github.com/iglm/gembridge-companion-go/internal/ecosystem"
 	"github.com/iglm/gembridge-companion-go/internal/evidence"
+	"github.com/iglm/gembridge-companion-go/internal/packagecheck"
 	"github.com/iglm/gembridge-companion-go/internal/routehealth"
 	"github.com/iglm/gembridge-companion-go/internal/server"
 )
@@ -49,6 +50,8 @@ func main() {
 			os.Exit(queueBrief(args[1:]))
 		case "context":
 			os.Exit(contexttools.Main(args[1:], os.Stdout, os.Stderr))
+		case "package-check":
+			os.Exit(packageCheck(args[1:]))
 		}
 	}
 	// Default: MCP stdio server, same flags/env as the Python companion.
@@ -271,4 +274,38 @@ func queueBrief(args []string) int {
 	enc.SetIndent("", "  ")
 	_ = enc.Encode(out)
 	return 0
+}
+
+// packageCheck runs the Xbox/Windows/Android package preflight over a
+// JSON metadata file chosen by the operator. Exit 0 only when the
+// package is ready (server metadata OK and device proof complete);
+// exit 2 when checks are still owed or metadata fails. It installs
+// and controls nothing.
+func packageCheck(args []string) int {
+	if len(args) != 1 {
+		fmt.Fprintln(os.Stderr, "usage: gembridge-companion-go package-check <metadata.json>")
+		return 2
+	}
+	data, err := os.ReadFile(args[0])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "package-check:", err)
+		return 2
+	}
+	var in packagecheck.Input
+	if err := json.Unmarshal(data, &in); err != nil {
+		fmt.Fprintln(os.Stderr, "package-check: invalid JSON:", err)
+		return 2
+	}
+	res := packagecheck.Validate(in)
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	_ = enc.Encode(map[string]any{
+		"result":                 res,
+		"required_assets":        packagecheck.RequiredAssets(res.Platform),
+		"required_device_checks": packagecheck.RequiredDeviceChecks(res.Platform),
+	})
+	if res.Ready {
+		return 0
+	}
+	return 2
 }

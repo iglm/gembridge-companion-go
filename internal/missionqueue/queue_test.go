@@ -134,3 +134,20 @@ func TestFileLockStaleRecovery(t *testing.T) {
 		t.Fatalf("lock not removed on unlock: %v", err)
 	}
 }
+
+func TestHistoryBoundedWithDeclaredDrop(t *testing.T) {
+	m := NewMission("M-1", "b1", "manual", "T", "Objective")
+	m.RecordEvent("created", "start")
+	for i := 0; i < 250; i++ {
+		m.RecordEvent("note", "churn")
+	}
+	if len(m.History) != MaxHistoryEvents {
+		t.Fatalf("history=%d want %d", len(m.History), MaxHistoryEvents)
+	}
+	if m.History[0]["event"] != "created" {
+		t.Fatalf("creation event lost: %v", m.History[0])
+	}
+	if m.HistoryDropped != 151 {
+		t.Fatalf("dropped=%d want 151", m.HistoryDropped)
+	}
+}

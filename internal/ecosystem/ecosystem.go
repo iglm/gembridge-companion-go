@@ -306,15 +306,47 @@ func BuildStartupPack(rules []string, queueSummary string, pointers []Pointer, b
 	if budget <= 0 {
 		budget = 40000
 	}
+	// Hygiene: duplicate rules/pointers are dropped (first wins) and
+	// pointers are capped with the omission declared in the pack, so
+	// repeated consolidation cannot inflate every boot context.
+	seenRule := map[string]bool{}
+	uniqRules := rules[:0:0]
+	for _, r := range rules {
+		key := strings.ToLower(strings.TrimSpace(r))
+		if key == "" || seenRule[key] {
+			continue
+		}
+		seenRule[key] = true
+		uniqRules = append(uniqRules, r)
+	}
+	const maxPointers = 50
+	seenPointer := map[string]bool{}
+	uniqPointers := pointers[:0:0]
+	for _, p := range pointers {
+		key := strings.ToLower(strings.TrimSpace(p.Ref))
+		if key == "" || seenPointer[key] {
+			continue
+		}
+		seenPointer[key] = true
+		uniqPointers = append(uniqPointers, p)
+	}
+	omittedPointers := 0
+	if len(uniqPointers) > maxPointers {
+		omittedPointers = len(uniqPointers) - maxPointers
+		uniqPointers = uniqPointers[:maxPointers]
+	}
 	var b strings.Builder
 	b.WriteString("# Arranque liviano\n## Reglas vigentes\n")
-	for _, r := range rules {
+	for _, r := range uniqRules {
 		b.WriteString("- " + r + "\n")
 	}
 	b.WriteString("## Cola\n" + queueSummary + "\n")
 	b.WriteString("## Detalle bajo demanda (punteros)\n")
-	for _, p := range pointers {
+	for _, p := range uniqPointers {
 		b.WriteString("- " + p.Title + ": " + p.Ref + "\n")
+	}
+	if omittedPointers > 0 {
+		b.WriteString(fmt.Sprintf("- [+%d punteros omitidos por higiene de contexto]\n", omittedPointers))
 	}
 	text := b.String()
 	if len(text) > budget {
@@ -331,5 +363,5 @@ func BuildStartupPack(rules []string, queueSummary string, pointers []Pointer, b
 	}
 	sum := sha256.Sum256([]byte(text))
 	return StartupPack{Text: text, Bytes: len(text), Budget: budget,
-		Pointers: pointers, SHA256: hex.EncodeToString(sum[:])}
+		Pointers: uniqPointers, SHA256: hex.EncodeToString(sum[:])}
 }
