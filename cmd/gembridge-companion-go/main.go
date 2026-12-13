@@ -321,9 +321,11 @@ func packageCheck(args []string) int {
 //	retention plan      --state-dir DIR [--archive-after-days 90] [--max-completed 200]
 //	retention archive   --state-dir DIR [--apply]   (archive+index under DIR/archive/)
 //	retention artifacts --root DIR [--root DIR2] [--archived-index index.jsonl] [--apply --manifest FILE]
+//	retention backups   --state-dir DIR [--keep-recent 20] [--daily-days 14] [--weekly-weeks 8] [--apply]
+//	retention budget    --root DIR [--root DIR2] --max-bytes N   (exit 2 when over budget)
 func retentionCmd(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: gembridge-companion-go retention plan|archive|artifacts [flags]")
+		fmt.Fprintln(os.Stderr, "usage: gembridge-companion-go retention plan|archive|artifacts|backups|budget [flags]")
 		return 2
 	}
 	enc := json.NewEncoder(os.Stdout)
@@ -403,8 +405,81 @@ func retentionCmd(args []string) int {
 		}
 		_ = enc.Encode(map[string]any{"plan": plan, "result": res})
 		return 0
+	case "backups":
+		fs := flag.NewFlagSet("retention backups", flag.ExitOnError)
+		home, _ := os.UserHomeDir()
+		defaultState := os.Getenv("GEMBRIDGE_COMPANION_HOME")
+		if defaultState == "" {
+			defaultState = filepath.Join(home, ".gembridge-companion")
+		}
+		stateDir := fs.String("state-dir", defaultState, "queue state directory")
+		def := missionqueue.DefaultBackupPolicy()
+		keepRecent := fs.Int("keep-recent", def.KeepRecent, "newest queue.json.bak-* snapshots kept")
+		dailyDays := fs.Int("daily-days", def.DailyDays, "keep newest snapshot per day for N days")
+		weeklyWeeks := fs.Int("weekly-weeks", def.WeeklyWeeks, "keep newest snapshot per ISO week for N weeks")
+		apply := fs.Bool("apply", false, "archive excess compressed with verified manifest (default dry-run)")
+		fs.Parse(args[1:])
+		policy := missionqueue.BackupPolicy{KeepRecent: *keepRecent, DailyDays: *dailyDays, WeeklyWeeks: *weeklyWeeks}
+		now := time.Now().UTC()
+		plan, err := missionqueue.PlanQueueBackups(*stateDir, "queue.json", policy, now)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "retention backups:", err)
+			return 1
+		}
+		if !*apply {
+			_ = enc.Encode(map[string]any{"plan": plan, "applied": false})
+			return 0
+		}
+		res, err := missionqueue.ApplyQueueBackupRotation(*stateDir, "queue.json", plan, now)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "retention backups:", err)
+			return 1
+		}
+		_ = enc.Encode(map[string]any{"plan": plan, "applied": true, "result": res})
+		return 0
+	case "budget":
+		fs := flag.NewFlagSet("retention budget", flag.ExitOnError)
+		var roots multiFlag
+		fs.Var(&roots, "root", "directory to measure (repeatable)")
+		maxBytes := fs.Int64("max-bytes", 0, "total byte budget across roots (required)")
+		fs.Parse(args[1:])
+		if len(roots) == 0 || *maxBytes <= 0 {
+			fmt.Fprintln(os.Stderr, "retention budget: --root and --max-bytes are required")
+			return 2
+		}
+		perRoot := map[string]int64{}
+		var total int64
+		for _, root := range roots {
+			var sum int64
+			err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+				if err != nil {
+					return nil
+				}
+				if d.Type().IsRegular() {
+					if info, ierr := d.Info(); ierr == nil {
+						sum += info.Size()
+					}
+				}
+				return nil
+			})
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "retention budget:", err)
+				return 1
+			}
+			perRoot[root] = sum
+			total += sum
+		}
+		over := total > *maxBytes
+		_ = enc.Encode(map[string]any{
+			"roots": perRoot, "total_bytes": total,
+			"max_bytes": *maxBytes, "over_budget": over,
+		})
+		if over {
+			return 2
+		}
+		return 0
 	default:
-		fmt.Fprintln(os.Stderr, "usage: gembridge-companion-go retention plan|archive|artifacts [flags]")
+		fmt.Fprintln(os.Stderr, "usage: gembridge-companion-go retention plan|archive|artifacts|backups|budget [flags]")
 		return 2
 	}
 }
