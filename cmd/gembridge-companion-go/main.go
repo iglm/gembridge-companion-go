@@ -1,5 +1,5 @@
 // Command gembridge-companion-go is the Go companion for GemBridge:
-// a standalone stdio MCP server (46 workflow_* tools) ported from the
+// a standalone stdio MCP server (47 workflow_* tools) ported from the
 // Python companion, plus the original synthetic demo. It never touches
 // the production GemBridge service unless an operator points it at a
 // state directory of their own choosing.
@@ -45,6 +45,8 @@ func main() {
 			os.Exit(routeCheck(args[1:]))
 		case "ecosystem-eval":
 			os.Exit(ecosystemEval(args[1:]))
+		case "queue-brief":
+			os.Exit(queueBrief(args[1:]))
 		case "context":
 			os.Exit(contexttools.Main(args[1:], os.Stdout, os.Stderr))
 		}
@@ -233,4 +235,40 @@ func splitComma(s string) []string {
 		}
 	}
 	return out
+}
+
+// queueBrief prints the one-call queue summary (exact counts, compact
+// entries, declared omission, one human decision) as JSON, or with
+// --markdown the ready-to-send text. --route-check adds the bounded
+// public-route probe. Read-only: never claims or sends credentials.
+func queueBrief(args []string) int {
+	fs := flag.NewFlagSet("queue-brief", flag.ExitOnError)
+	home, _ := os.UserHomeDir()
+	defaultState := os.Getenv("GEMBRIDGE_COMPANION_HOME")
+	if defaultState == "" {
+		defaultState = filepath.Join(home, ".gembridge-companion")
+	}
+	stateDir := fs.String("state-dir", defaultState, "queue state directory")
+	maxPer := fs.Int("max-per-status", 8, "compact entries shown per status")
+	maxBytes := fs.Int("max-bytes", 12000, "hard byte budget for the JSON brief")
+	markdown := fs.Bool("markdown", false, "print only the Markdown brief")
+	route := fs.Bool("route-check", false, "also probe the public route (bounded, no credentials)")
+	fs.Parse(args)
+	companionSvc := server.NewCompanion(*stateDir, ".")
+	out, err := companionSvc.QueueBrief(map[string]any{
+		"max_per_status": *maxPer, "max_bytes": *maxBytes,
+		"include_route_health": *route,
+	})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "queue-brief:", err)
+		return 1
+	}
+	if *markdown {
+		fmt.Print(out["markdown"])
+		return 0
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	_ = enc.Encode(out)
+	return 0
 }
