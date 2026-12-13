@@ -1,0 +1,62 @@
+name: Release Windows
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag del release (ej. v0.6.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: Vet y pruebas
+        run: |
+          go vet ./...
+          go test ./...
+      - name: Compilar binario Windows amd64 y empaquetar ZIP
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p pkg/gembridge-companion-go
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" \
+            -o pkg/gembridge-companion-go/gembridge-companion-go.exe \
+            ./cmd/gembridge-companion-go
+          cp LICENSE pkg/gembridge-companion-go/
+          cp docs/instrucciones-windows.md pkg/gembridge-companion-go/INSTRUCCIONES-WINDOWS.md
+          cd pkg/gembridge-companion-go
+          sha256sum gembridge-companion-go.exe > SHA256.txt
+          cd ../..
+          ZIP="gembridge-companion-go-${TAG}-windows-amd64.zip"
+          (cd pkg && zip -r "../${ZIP}" gembridge-companion-go)
+          sha256sum "${ZIP}" | tee "${ZIP}.sha256"
+          echo "ZIP=${ZIP}" >> "$GITHUB_ENV"
+          echo "TAG=${TAG}" >> "$GITHUB_ENV"
+      - name: Publicar Release con el ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > notas.md <<EOF
+          Binario Windows amd64 de gembridge-companion-go ${TAG} (autor: Lucas Mateo Tabares Franco, licencia MIT). GemBridge, el puente principal, es obra de mingzi206-gh, licencia MIT.
+
+          Descarga el ZIP, descomprímelo en C:\\gembridge-companion-go y sigue INSTRUCCIONES-WINDOWS.md dentro del paquete. El companion suma 47 herramientas MCP workflow_* (cola, leases, verificación); el control de archivos y terminal del PC lo da GemBridge principal local (uvx --refresh gembridge up), donde registras este companion como MCP local.
+          EOF
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${ZIP}" "${ZIP}.sha256" --clobber
+          else
+            gh release create "${TAG}" "${ZIP}" "${ZIP}.sha256" \
+              --title "gembridge-companion-go ${TAG} para Windows" \
+              --notes-file notas.md
+          fi
