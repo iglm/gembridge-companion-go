@@ -695,12 +695,16 @@ func (c *Companion) hOpsObserve(args map[string]any) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	ecosystemEval, err := c.EvaluateEcosystem(q, clock["now"].(time.Time), nil, persist)
+	if err != nil {
+		return nil, err
+	}
 	result := map[string]any{
 		"observed_at": clock["now_iso"], "clock_source": clock["clock_source"],
 		"healthy": observation["healthy"], "missions_total": observation["missions_total"],
 		"active": observation["active"], "stalled": observation["stalled"],
 		"stalled_count": observation["stalled_count"], "missions": observation["missions"],
-		"watchdog": watchdog, "persisted": false,
+		"watchdog": watchdog, "persisted": false, "ecosystem": ecosystemEval,
 	}
 	if persist {
 		record, err := opsruntime.AppendRecord(observationsPath, "observation", map[string]any{
