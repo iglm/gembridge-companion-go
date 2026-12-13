@@ -4,7 +4,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square" alt="License: MIT"></a>
   <a href="https://github.com/iglm/gembridge-companion-go/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/iglm/gembridge-companion-go/ci.yml?style=flat-square&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/Go-1.22-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.22">
-  <img src="https://img.shields.io/badge/estado-v0.3.0--ecosistema-green?style=flat-square" alt="Estado: experimental">
+  <img src="https://img.shields.io/badge/estado-v0.3.1--resiliencia-green?style=flat-square" alt="Estado: experimental">
 </p>
 
 <p align="center"><strong>Español</strong> · <a href="https://lucasmateo.cloud">lucasmateo.cloud</a> · <a href="https://github.com/iglm">Perfil de Lucas Mateo Tabares Franco</a></p>
@@ -37,7 +37,14 @@ flowchart LR
     C --> H[Cuotas fail-closed]
 ```
 
-## Qué incluye hoy (v0.3.0, paridad completa + mejoras de ecosistema)
+## Qué incluye hoy (v0.3.1, paridad completa + ecosistema + resiliencia)
+
+v0.3.1 (análisis profundo 2026-12-13, ver
+[docs/analisis-mejoras-2026-12-13.md](docs/analisis-mejoras-2026-12-13.md)):
+reclamo idempotente con `operation_id` (reintentar tras respuesta perdida
+no reclama una segunda misión), guardado durable con fsync + respaldo
+`.bak` y recuperación ante corrupción, lock con dueño y recuperación de
+huérfanos, y `route-check` que distingue ruta sana de servicio en 5xx.
 
 | Paquete | Qué resuelve |
 |---|---|
