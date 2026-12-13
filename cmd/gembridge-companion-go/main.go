@@ -43,6 +43,8 @@ func main() {
 			return
 		case "route-check":
 			os.Exit(routeCheck(args[1:]))
+		case "ecosystem-eval":
+			os.Exit(ecosystemEval(args[1:]))
 		case "context":
 			os.Exit(contexttools.Main(args[1:], os.Stdout, os.Stderr))
 		}
@@ -173,4 +175,62 @@ func routeCheck(args []string) int {
 		return 0
 	}
 	return 2
+}
+
+// ecosystemEval runs the five ecosystem policies against the real
+// queue in --state-dir. Read-only by default; --apply first recovers
+// expired leases (grace 5m, max 3 attempts, then B-SIN-ACTIVIDAD)
+// and persists anti-noise state so restarts do not re-announce.
+// --authorized lists workers a human authorized to ignite (comma
+// separated); without it, honest ignition stays silent by design.
+func ecosystemEval(args []string) int {
+	fs := flag.NewFlagSet("ecosystem-eval", flag.ExitOnError)
+	home, _ := os.UserHomeDir()
+	defaultState := os.Getenv("GEMBRIDGE_COMPANION_HOME")
+	if defaultState == "" {
+		defaultState = filepath.Join(home, ".gembridge-companion")
+	}
+	stateDir := fs.String("state-dir", defaultState, "queue state directory")
+	apply := fs.Bool("apply", false, "recover expired leases and persist anti-noise state")
+	authorizedFlag := fs.String("authorized", "", "comma-separated workers authorized for ignition notices")
+	fs.Parse(args)
+	authorized := map[string]bool{}
+	for _, w := range splitComma(*authorizedFlag) {
+		authorized[w] = true
+	}
+	companionSvc := server.NewCompanion(*stateDir, ".")
+	out := map[string]any{}
+	if *apply {
+		recoveries, err := companionSvc.RecoverLeases()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "ecosystem-eval recover:", err)
+			return 1
+		}
+		out["lease_recoveries"] = recoveries
+	}
+	eval, err := companionSvc.EvaluateNow(authorized, *apply)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "ecosystem-eval:", err)
+		return 1
+	}
+	out["ecosystem"] = eval
+	out["applied"] = *apply
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	_ = enc.Encode(out)
+	return 0
+}
+
+func splitComma(s string) []string {
+	var out []string
+	start := 0
+	for i := 0; i <= len(s); i++ {
+		if i == len(s) || s[i] == ',' {
+			if part := s[start:i]; part != "" {
+				out = append(out, part)
+			}
+			start = i + 1
+		}
+	}
+	return out
 }
