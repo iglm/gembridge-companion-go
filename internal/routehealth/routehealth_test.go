@@ -69,3 +69,20 @@ func TestClassifyAndBackoffCap(t *testing.T) {
 		t.Fatalf("backoff cap = %v", got)
 	}
 }
+
+func TestProbeHTTP500IsServiceErrorNotHealthy(t *testing.T) {
+	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 503, Body: io.NopCloser(strings.NewReader("down"))}, nil
+	})}
+	rep := Probe(context.Background(), "https://example.invalid/mcp",
+		Options{Client: client, Sleep: func(time.Duration) {}})
+	if rep.Healthy {
+		t.Fatalf("503 reported healthy: %+v", rep)
+	}
+	if len(rep.Attempts) != 1 || rep.Attempts[0].Class != ClassHTTPError {
+		t.Fatalf("expected one http_error attempt, got %+v", rep.Attempts)
+	}
+	if !strings.Contains(rep.Guidance, "service-side") {
+		t.Fatalf("guidance does not name service failure: %q", rep.Guidance)
+	}
+}
