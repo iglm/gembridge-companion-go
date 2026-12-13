@@ -4,7 +4,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square" alt="License: MIT"></a>
   <a href="https://github.com/iglm/gembridge-companion-go/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/iglm/gembridge-companion-go/ci.yml?style=flat-square&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/Go-1.22-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.22">
-  <img src="https://img.shields.io/badge/estado-v0.3.1--resiliencia-green?style=flat-square" alt="Estado: experimental">
+  <img src="https://img.shields.io/badge/estado-v0.4.0--ecosistema--cableado-green?style=flat-square" alt="Estado: experimental">
 </p>
 
 <p align="center"><strong>Español</strong> · <a href="https://lucasmateo.cloud">lucasmateo.cloud</a> · <a href="https://github.com/iglm">Perfil de Lucas Mateo Tabares Franco</a></p>
@@ -37,7 +37,17 @@ flowchart LR
     C --> H[Cuotas fail-closed]
 ```
 
-## Qué incluye hoy (v0.3.1, paridad completa + ecosistema + resiliencia)
+## Qué incluye hoy (v0.4.0, paridad completa + ecosistema cableado + resiliencia)
+
+v0.4.0 (plan aprobado 2026-12-13, ver
+[docs/cableado-ecosistema-leases-v040-2026-12-13.md](docs/cableado-ecosistema-leases-v040-2026-12-13.md)):
+las 5 políticas de ecosistema ya corren sobre la cola real
+(`workflow_ops_observe` y CLI `ecosystem-eval`, solo lectura sin
+`--apply`), recuperación automática de leases vencidos con gracia
+de 5 min e intentos con evento (al tercer rebote, bloqueo
+`B-SIN-ACTIVIDAD`), y anti-ruido persistente entre reinicios.
+Companion único de la casa: el Python se borró el 2026-12-13 con
+respaldo previo.
 
 v0.3.1 (análisis profundo 2026-12-13, ver
 [docs/analisis-mejoras-2026-12-13.md](docs/analisis-mejoras-2026-12-13.md)):
