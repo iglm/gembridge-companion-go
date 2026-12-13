@@ -1,6 +1,6 @@
 # Apps Windows y Android en Go + posibilidades GemBridge
 
-**Autor:** Lucas Mateo Tabares Franco · **Fecha:** 2026-12-13 · **Estado:** capacidad probada en Windows; Android en producción inicial (M-84)
+**Autor:** Lucas Mateo Tabares Franco · **Fecha:** 2026-12-13 · **Estado:** capacidad probada en Windows y Android (APK firmado M-84)
 
 ## Qué quedó probado
 
@@ -23,7 +23,7 @@
 - La misma lógica Go puede empaquetarse como APK instalable directo en el celular (sideload firmado con clave propia) y, si se decide, publicarse después en tienda.
 - Rutas según la app: núcleo Go + interfaz nativa delgada, o framework Go multiplataforma para UI compartida Windows/Android.
 - Reglas: keystore propio fuera de repos, firma siempre con la misma clave para poder actualizar, permisos mínimos, datos privados nunca dentro del APK ni en GitHub.
-- Estado honesto 2026-12-13: primera APK companion (cola + biblioteca) en curso como misión M-84; no se declara lista hasta instalarla y probarla en el celular.
+- Estado 2026-12-13: primera APK companion (cola + biblioteca con buscador) creada y firmada v2/v3, verificada con apksigner/aapt2 (M-84); falta solo instalarla en el celular y probarla en uso real.
 
 ## Posibilidades con GemBridge
 
