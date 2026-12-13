@@ -1093,5 +1093,6 @@ func (c *Companion) Handlers() map[string]Handler {
 		"workflow_delivery_receipt":            c.hDeliveryReceipt,
 		"workflow_ops_observe":                 c.hOpsObserve,
 		"workflow_self_update_check":           c.hSelfUpdateCheck,
+		"workflow_queue_brief":                 c.hQueueBrief,
 	}
 }
