@@ -4,17 +4,20 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square" alt="License: MIT"></a>
   <a href="https://github.com/iglm/gembridge-companion-go/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/iglm/gembridge-companion-go/ci.yml?style=flat-square&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/Go-1.22-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.22">
-  <img src="https://img.shields.io/badge/estado-experimental-orange?style=flat-square" alt="Estado: experimental">
+  <img src="https://img.shields.io/badge/estado-v0.2.0--paridad--completa-green?style=flat-square" alt="Estado: experimental">
 </p>
 
 <p align="center"><strong>Español</strong> · <a href="https://lucasmateo.cloud">lucasmateo.cloud</a> · <a href="https://github.com/iglm">Perfil de Lucas Mateo Tabares Franco</a></p>
 
 # gembridge-companion-go
 
-Companion experimental en **Go** para GemBridge, de **Lucas Mateo Tabares Franco**.
-Es un proyecto de prueba, independiente y público: explora si el companion que hoy
-vive en Python (`iglm/gembridge-companion`) gana en binario único, arranque,
-memoria y concurrencia al escribirse en Go.
+Companion en **Go** para GemBridge, de **Lucas Mateo Tabares Franco**.
+Proyecto independiente y público con **paridad completa** frente al companion
+Python (`iglm/gembridge-companion` v0.5.1): las mismas **46 herramientas MCP
+`workflow_*`**, cola de misiones con compuerta de entrega, delegación
+zero-wait, cuotas, contexto, checkpoints y ops, en un binario único y solo
+biblioteca estándar. Se actualiza a la par con la rama original de GemBridge
+(obra de **mingzi206-gh**, licencia MIT) y con el companion Python.
 
 **Frontera dura:** este repositorio no toca producción. No se conecta al
 GemBridge en servicio, no usa sus emparejamientos, no lee su cola real y no
@@ -34,14 +37,22 @@ flowchart LR
     C --> H[Cuotas fail-closed]
 ```
 
-## Qué incluye hoy (v0.1.0)
+## Qué incluye hoy (v0.2.0, paridad completa)
 
 | Paquete | Qué resuelve |
 |---|---|
-| `internal/companion` | Cola de misiones S/M/L con estados, lease, heartbeat, bloqueos `B-*`, evidencia obligatoria y verificador distinto del productor |
-| `internal/evidence` | Recibos SHA-256 de evidencia, en memoria o por archivo en streaming |
-| `internal/quota` | Presupuesto de cuota fail-closed: si no alcanza, el trabajo no arranca |
-| `cmd/gembridge-companion-go` | CLI de prueba con `version` y `demo` sintético de punta a punta |
+| `internal/server` | Servidor MCP JSON-RPC 2.0 por stdio: 46 herramientas `workflow_*`, modos read/write/mixed, compuerta de entrega, delegación |
+| `internal/missionqueue` | Cola de tandas con máquina de estados, persistencia JSON schema v2, revisión, lock portable, reapertura enlazada |
+| `internal/companion` | Cola S/M/L con lease, heartbeat, bloqueos `B-*` y verificador distinto del productor |
+| `internal/contexttools` | Selector de contexto, perfil CSV, checkpoints diff/rollback, resume de sesión + CLI |
+| `internal/delegatetools` | Delegación zero-wait: prepare, status compacto, report con tope de bytes |
+| `internal/batchtools` | Claims validate, evidence pack, prompt render con nombres vivos |
+| `internal/qualitytools` / `internal/inspectortools` | Privacy guard, esquema CSV, auditoría de claims, enlaces, DOI, decimales |
+| `internal/quotatools` / `internal/p1tools` | Perfiles por fase, invoice, delta read, índice de recuperación, calendario de cuotas |
+| `internal/opspatterns` / `internal/opsruntime` | Watchdog dry-run, readiness fail-closed, recibos de entrega encadenados por hash |
+| `internal/templates` / `internal/blockerinbox` | 13 plantillas genéricas e inbox de bloqueos |
+| `internal/features` / `internal/evidence` / `internal/quota` | Adjuntos, criterios, dependencias, recibos SHA-256, cuota fail-closed |
+| `cmd/gembridge-companion-go` | Binario único: servidor MCP (defecto), `version`, `demo` sintético, `context` CLI |
 
 Solo biblioteca estándar de Go: cero dependencias externas.
 
@@ -51,6 +62,8 @@ Solo biblioteca estándar de Go: cero dependencias externas.
 go test ./...
 go run ./cmd/gembridge-companion-go version
 go run ./cmd/gembridge-companion-go demo
+# Servidor MCP stdio (mismos flags/env que el companion Python):
+go run ./cmd/gembridge-companion-go --state-dir ~/.gembridge-companion --workspace .
 ```
 
 La demo crea una misión sintética, la reclama un productor, adjunta evidencia
@@ -74,20 +87,21 @@ rechazado, orden S → M → L, recibos de evidencia y cuota fail-closed.
 
 ## Paridad con el companion Python
 
-La meta declarada es llegar a todo lo del companion Python, por piezas y
-medido. La matriz viva de paridad y el orden de migración están en
-[docs/paridad-companion.md](docs/paridad-companion.md). Nada se declara
-migrado sin prueba que lo demuestre.
+Paridad completa alcanzada en v0.2.0 y verificada por pruebas en cada
+paquete. La matriz viva está en
+[docs/paridad-companion.md](docs/paridad-companion.md) y la documentación
+del companion Python vive en `docs/companion-python/`. Cada versión nueva
+de GemBridge o del companion Python se revisa y se porta a la par.
 
 ## English summary
 
-Experimental Go companion for GemBridge by Lucas Mateo Tabares Franco.
-Standard library only: an S/M/L mission queue with leases, heartbeats, coded
-blockers, mandatory evidence, a verifier that must differ from the producer,
-SHA-256 evidence receipts and a fail-closed quota budget. Test project only:
-it never touches the production GemBridge service, its pairings or its real
-queue, and contains no credentials or private data.
+Go companion for GemBridge by Lucas Mateo Tabares Franco, at full parity
+with the Python companion: 46 MCP workflow tools over stdio JSON-RPC 2.0,
+mission queue with mechanical delivery gate, zero-wait delegation, quota
+accounting, context tools and ops patterns. Standard library only, single
+binary. GemBridge itself is by mingzi206-gh (MIT); this companion tracks
+the original branch and never touches production without explicit orders.
 
 ## Licencia
 
-MIT. Autor: Lucas Mateo Tabares Franco.
+MIT. Autor: Lucas Mateo Tabares Franco. GemBridge © mingzi206-gh (MIT).

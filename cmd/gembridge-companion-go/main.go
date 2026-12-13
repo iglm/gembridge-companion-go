@@ -1,41 +1,59 @@
-// Command gembridge-companion-go is the experimental Go companion for
-// GemBridge. It is a test project: it never touches the production
-// GemBridge service, its pairings or its mission queue.
+// Command gembridge-companion-go is the Go companion for GemBridge:
+// a standalone stdio MCP server (46 workflow_* tools) ported from the
+// Python companion, plus the original synthetic demo. It never touches
+// the production GemBridge service unless an operator points it at a
+// state directory of their own choosing.
 package main
 
 import (
 	"encoding/json"
+	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/iglm/gembridge-companion-go/internal/companion"
+	"github.com/iglm/gembridge-companion-go/internal/contexttools"
 	"github.com/iglm/gembridge-companion-go/internal/evidence"
+	"github.com/iglm/gembridge-companion-go/internal/server"
 )
 
-const version = "0.1.0"
-
 func main() {
-	if len(os.Args) < 2 {
-		usage()
-		os.Exit(2)
-	}
-	switch os.Args[1] {
-	case "version":
-		fmt.Println("gembridge-companion-go", version)
-	case "demo":
-		if err := demo(); err != nil {
-			fmt.Fprintln(os.Stderr, "demo:", err)
-			os.Exit(1)
+	args := os.Args[1:]
+	if len(args) > 0 {
+		switch args[0] {
+		case "version", "--version", "-version":
+			fmt.Println("gembridge-companion-go", server.Version)
+			return
+		case "demo":
+			if err := demo(); err != nil {
+				fmt.Fprintln(os.Stderr, "demo:", err)
+				os.Exit(1)
+			}
+			return
+		case "context":
+			os.Exit(contexttools.Main(args[1:], os.Stdout, os.Stderr))
 		}
-	default:
-		usage()
-		os.Exit(2)
 	}
-}
-
-func usage() {
-	fmt.Fprintln(os.Stderr, "usage: gembridge-companion-go <version|demo>")
+	// Default: MCP stdio server, same flags/env as the Python companion.
+	fs := flag.NewFlagSet("gembridge-companion-go", flag.ExitOnError)
+	home, _ := os.UserHomeDir()
+	defaultState := os.Getenv("GEMBRIDGE_COMPANION_HOME")
+	if defaultState == "" {
+		defaultState = filepath.Join(home, ".gembridge-companion")
+	}
+	defaultWorkspace := os.Getenv("GEMBRIDGE_COMPANION_WORKSPACE")
+	if defaultWorkspace == "" {
+		defaultWorkspace, _ = os.Getwd()
+	}
+	stateDir := fs.String("state-dir", defaultState,
+		"Directory for persisted queue state (default: $GEMBRIDGE_COMPANION_HOME or ~/.gembridge-companion)")
+	workspace := fs.String("workspace", defaultWorkspace,
+		"Workspace root confining context/checkpoint/CSV tools (default: $GEMBRIDGE_COMPANION_WORKSPACE or cwd)")
+	fs.Parse(args)
+	companionSvc := server.NewCompanion(*stateDir, *workspace)
+	os.Exit(server.NewMCPServer(companionSvc).Serve(os.Stdin, os.Stdout))
 }
 
 // demo runs one synthetic mission through the full lifecycle with
@@ -62,6 +80,7 @@ func demo() error {
 		"producer": m.Producer,
 		"verifier": m.Verifier,
 		"evidence": receipt,
+		"tools":    len(server.Tools),
 	}
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
