@@ -54,3 +54,24 @@ jobs:
           grep -q '"reclaimable_bytes": 4' /tmp/retention-out.json
           grep -q '"dry_run": true' /tmp/retention-out.json
           test -f /tmp/retention-smoke/a/app-1.0.apk
+      - name: Backup rotation + budget smoke test
+        run: |
+          mkdir -p /tmp/backup-smoke
+          printf '{"schema_version":2}' > /tmp/backup-smoke/queue.json
+          for i in $(seq -w 1 30); do printf 'snap-%s' "$i" > "/tmp/backup-smoke/queue.json.bak-watchdog-$i"; done
+          go build -o /tmp/gembridge-companion-go ./cmd/gembridge-companion-go
+          /tmp/gembridge-companion-go retention backups --state-dir /tmp/backup-smoke > /tmp/backup-plan.json
+          grep -q '"total": 30' /tmp/backup-plan.json
+          test "$(ls /tmp/backup-smoke/queue.json.bak-* | wc -l)" -eq 30
+          /tmp/gembridge-companion-go retention backups --state-dir /tmp/backup-smoke --apply > /tmp/backup-apply.json
+          grep -q '"archived": 10' /tmp/backup-apply.json
+          test "$(ls /tmp/backup-smoke/queue.json.bak-* | wc -l)" -eq 20
+          test -f /tmp/backup-smoke/queue.json
+          /tmp/gembridge-companion-go retention budget --root /tmp/backup-smoke --max-bytes 100000000 > /tmp/budget-ok.json
+          grep -q '"over_budget": false' /tmp/budget-ok.json
+          set +e
+          /tmp/gembridge-companion-go retention budget --root /tmp/backup-smoke --max-bytes 1 > /tmp/budget-over.json
+          code=$?
+          set -e
+          test "$code" -eq 2
+          grep -q '"over_budget": true' /tmp/budget-over.json
