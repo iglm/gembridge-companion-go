@@ -15,6 +15,7 @@ import (
 
 	"github.com/iglm/gembridge-companion-go/internal/companion"
 	"github.com/iglm/gembridge-companion-go/internal/contexttools"
+	"github.com/iglm/gembridge-companion-go/internal/ecosystem"
 	"github.com/iglm/gembridge-companion-go/internal/evidence"
 	"github.com/iglm/gembridge-companion-go/internal/server"
 )
@@ -29,6 +30,12 @@ func main() {
 		case "demo":
 			if err := demo(); err != nil {
 				fmt.Fprintln(os.Stderr, "demo:", err)
+				os.Exit(1)
+			}
+			return
+		case "ecosystem":
+			if err := ecosystemDemo(); err != nil {
+				fmt.Fprintln(os.Stderr, "ecosystem:", err)
 				os.Exit(1)
 			}
 			return
@@ -81,6 +88,56 @@ func demo() error {
 		"verifier": m.Verifier,
 		"evidence": receipt,
 		"tools":    len(server.Tools),
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	return enc.Encode(out)
+}
+
+// ecosystemDemo runs the five ecosystem policies on synthetic data:
+// honest ignition, verification reassignment, avalanche containment,
+// anti-noise silence and the light startup pack.
+func ecosystemDemo() error {
+	now := time.Date(2026, 12, 13, 6, 4, 0, 0, time.UTC)
+	notices := ecosystem.IgnitionNotices([]ecosystem.Worker{
+		{ID: "worker-synthetic", LastActivity: now.Add(-4 * time.Hour), ReadyMission: "M-synthetic", Authorized: true},
+	}, now, 3*time.Hour)
+	reassigned := ecosystem.ReassignStaleVerifications(
+		[]ecosystem.PendingVerification{{Mission: "M-synthetic", Producer: "producer", Verifier: "stale"}},
+		[]ecosystem.AgentActivity{
+			{ID: "stale", LastActivity: now.Add(-6 * time.Hour)},
+			{ID: "producer", LastActivity: now},
+			{ID: "verifier", LastActivity: now.Add(-time.Minute)},
+		}, now, 3*time.Hour)
+	contained := ecosystem.Contain([]ecosystem.Incoming{
+		{ID: "L1", Size: "L", ArrivedAt: now, NeedsHuman: true},
+		{ID: "S1", Size: "S", ArrivedAt: now},
+		{ID: "M1", Size: "M", ArrivedAt: now},
+	}, 0, 2)
+	filter := ecosystem.NewNoiseFilter(4*time.Hour, 22, 6)
+	alert := ecosystem.Alert{Key: "synthetic", Hash: ecosystem.HashState("idle")}
+	first := filter.ShouldSend(alert, now)
+	repeat := filter.ShouldSend(alert, now.Add(24*time.Hour))
+	pack := ecosystem.BuildStartupPack(
+		[]string{"cola primero S/M/L", "verificador distinto del productor"},
+		"sintético: 1 en curso, 2 en cola",
+		[]ecosystem.Pointer{{Title: "Cerebro", Ref: "repo/cerebro"}, {Title: "Cola", Ref: "cola.json"}},
+		40000)
+	decision := ""
+	if contained.Decision != nil {
+		decision = contained.Decision.ID
+	}
+	out := map[string]any{
+		"ignition_notices":       notices,
+		"reassignments":          reassigned,
+		"admitted":               contained.Admitted,
+		"queued":                 contained.Queued,
+		"one_decision":           decision,
+		"alert_first":            first,
+		"alert_repeat_same_hash": repeat,
+		"startup_pack_bytes":     pack.Bytes,
+		"startup_pack_budget":    pack.Budget,
+		"startup_pack_sha256":    pack.SHA256,
 	}
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")

@@ -4,7 +4,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square" alt="License: MIT"></a>
   <a href="https://github.com/iglm/gembridge-companion-go/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/iglm/gembridge-companion-go/ci.yml?style=flat-square&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/Go-1.22-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.22">
-  <img src="https://img.shields.io/badge/estado-v0.2.0--paridad--completa-green?style=flat-square" alt="Estado: experimental">
+  <img src="https://img.shields.io/badge/estado-v0.3.0--ecosistema-green?style=flat-square" alt="Estado: experimental">
 </p>
 
 <p align="center"><strong>Español</strong> · <a href="https://lucasmateo.cloud">lucasmateo.cloud</a> · <a href="https://github.com/iglm">Perfil de Lucas Mateo Tabares Franco</a></p>
@@ -37,7 +37,7 @@ flowchart LR
     C --> H[Cuotas fail-closed]
 ```
 
-## Qué incluye hoy (v0.2.0, paridad completa)
+## Qué incluye hoy (v0.3.0, paridad completa + mejoras de ecosistema)
 
 | Paquete | Qué resuelve |
 |---|---|
@@ -52,7 +52,8 @@ flowchart LR
 | `internal/opspatterns` / `internal/opsruntime` | Watchdog dry-run, readiness fail-closed, recibos de entrega encadenados por hash |
 | `internal/templates` / `internal/blockerinbox` | 13 plantillas genéricas e inbox de bloqueos |
 | `internal/features` / `internal/evidence` / `internal/quota` | Adjuntos, criterios, dependencias, recibos SHA-256, cuota fail-closed |
-| `cmd/gembridge-companion-go` | Binario único: servidor MCP (defecto), `version`, `demo` sintético, `context` CLI |
+| `internal/ecosystem` | Mejoras de ecosistema v0.3.0: ignición honesta, reasignación de verificaciones, contención S/M/L una decisión, anti-ruido silencio sin novedad, memoria liviana de arranque ([docs](docs/mejoras-ecosistema.md)) |
+| `cmd/gembridge-companion-go` | Binario único: servidor MCP (defecto), `version`, `demo` y `ecosystem` sintéticos, `context` CLI |
 
 Solo biblioteca estándar de Go: cero dependencias externas.
 
@@ -62,6 +63,7 @@ Solo biblioteca estándar de Go: cero dependencias externas.
 go test ./...
 go run ./cmd/gembridge-companion-go version
 go run ./cmd/gembridge-companion-go demo
+go run ./cmd/gembridge-companion-go ecosystem  # 5 políticas de ecosistema, datos sintéticos
 # Servidor MCP stdio (mismos flags/env que el companion Python):
 go run ./cmd/gembridge-companion-go --state-dir ~/.gembridge-companion --workspace .
 ```
