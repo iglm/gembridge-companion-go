@@ -180,9 +180,15 @@ func (c *Companion) hMissionNext(args map[string]any) (map[string]any, error) {
 				}
 			}
 		}
+		// Lease recovery sweep before claiming: an in-progress mission
+		// whose lease expired past grace returns to ready (or blocks
+		// B-SIN-ACTIVIDAD after max attempts) instead of hanging
+		// forever. Never silent: outcomes ride in the response.
+		recoveries := q.RecoverExpiredLeases(time.Now().UTC(), leaseGrace, leaseMaxAttempts)
 		m := c.nextReady(q, batchID, owner)
 		if m == nil {
-			return map[string]any{"mission": nil, "note": "No ready mission. Create one or unblock a blocked one."}, nil
+			return map[string]any{"mission": nil, "lease_recoveries": recoveries,
+				"note": "No ready mission. Create one or unblock a blocked one."}, nil
 		}
 		if _, err := q.Transition(m.BatchID, m.MissionID, missionqueue.EnCurso, nil, nil); err != nil {
 			return nil, err
@@ -200,7 +206,8 @@ func (c *Companion) hMissionNext(args map[string]any) (map[string]any, error) {
 		}
 		m.ClaimLease = map[string]any{"owner": actor, "heartbeat_at": missionqueue.UTCNowISO(),
 			"expires_at": time.Now().UTC().Add(time.Duration(ttl) * time.Second).Format(time.RFC3339Nano)}
-		return map[string]any{"data_notice": dataNotice, "mission": missionDict(m)}, nil
+		return map[string]any{"data_notice": dataNotice, "mission": missionDict(m),
+			"lease_recoveries": recoveries}, nil
 	})
 }
 
