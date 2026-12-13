@@ -280,6 +280,7 @@ type Mission struct {
 	Findings           []map[string]any `json:"findings"`
 	ReviewRounds       int              `json:"review_rounds"`
 	ClaimLease         map[string]any   `json:"claim_lease"`
+	LeaseRecoveries    int              `json:"lease_recoveries,omitempty"`
 	Attachments        []map[string]any `json:"attachments"`
 	ReadRoots          []string         `json:"read_roots"`
 	OperationIDs       []string         `json:"operation_ids"`
