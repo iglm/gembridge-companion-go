@@ -53,7 +53,8 @@ flowchart LR
 | `internal/templates` / `internal/blockerinbox` | 13 plantillas genéricas e inbox de bloqueos |
 | `internal/features` / `internal/evidence` / `internal/quota` | Adjuntos, criterios, dependencias, recibos SHA-256, cuota fail-closed |
 | `internal/ecosystem` | Mejoras de ecosistema v0.3.0: ignición honesta, reasignación de verificaciones, contención S/M/L una decisión, anti-ruido silencio sin novedad, memoria liviana de arranque ([docs](docs/mejoras-ecosistema.md)) |
-| `cmd/gembridge-companion-go` | Binario único: servidor MCP (defecto), `version`, `demo` y `ecosystem` sintéticos, `context` CLI |
+| `internal/routehealth` | Chequeo de ruta pública con reintentos, backoff con jitter y clasificación de fallos; respuesta vacía no es servicio colgado ([incidente 2026-12-13](docs/incidente-ruta-externa-2026-12-13.md)) |
+| `cmd/gembridge-companion-go` | Binario único: servidor MCP (defecto), `version`, `demo` y `ecosystem` sintéticos, `context` CLI, `route-check` de ruta pública con reintentos y backoff |
 
 Solo biblioteca estándar de Go: cero dependencias externas.
 
@@ -64,6 +65,7 @@ go test ./...
 go run ./cmd/gembridge-companion-go version
 go run ./cmd/gembridge-companion-go demo
 go run ./cmd/gembridge-companion-go ecosystem  # 5 políticas de ecosistema, datos sintéticos
+go run ./cmd/gembridge-companion-go route-check  # ruta pública GemBridge: reintentos con backoff, sin credenciales ni reclamos
 # Servidor MCP stdio (mismos flags/env que el companion Python):
 go run ./cmd/gembridge-companion-go --state-dir ~/.gembridge-companion --workspace .
 ```
@@ -107,7 +109,3 @@ the original branch and never touches production without explicit orders.
 ## Licencia
 
 MIT. Autor: Lucas Mateo Tabares Franco. GemBridge © mingzi206-gh (MIT).
-
----
-
-*Cierre (revisión 2026-12-13): activo y en mantenimiento por la casa. Uso: seguir las secciones de uso de este README y verificar el resultado antes de darlo por cerrado. Sin claves, tokens ni datos privados en este README; los secretos viven fuera del repositorio, en el almacén seguro. Autor: Lucas Mateo Tabares Franco.*
