@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestLifecycleAndPersistence(t *testing.T) {
@@ -76,5 +77,60 @@ func TestLoadRejectsNewerSchema(t *testing.T) {
 	os.WriteFile(path, []byte(`{"schema_version":99,"queue_id":"q","domain":"d","batches":{}}`), 0o644)
 	if _, err := LoadJSON(path); err == nil {
 		t.Fatal("newer schema accepted")
+	}
+}
+
+func TestSaveBackupAndCorruptRecovery(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "queue.json")
+	q := NewBatchQueue("companion", "generic")
+	m := NewMission("M-1", "b1", "manual", "T", "Objective")
+	m.Status = Lista
+	if err := q.AddMission(m, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.SaveJSON(path); err != nil {
+		t.Fatal(err)
+	}
+	rev1 := q.Revision
+	if err := q.SaveJSON(path); err != nil {
+		t.Fatal(err)
+	}
+	if q.Revision != rev1+1 {
+		t.Fatalf("revision %d want %d", q.Revision, rev1+1)
+	}
+	if _, err := os.Stat(path + ".bak"); err != nil {
+		t.Fatalf("backup missing: %v", err)
+	}
+	// Torn/corrupt main file recovers from the previous good save.
+	if err := os.WriteFile(path, []byte("{corrupt"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := LoadJSON(path)
+	if err != nil {
+		t.Fatalf("recovery failed: %v", err)
+	}
+	if _, err := got.GetMission("b1", "M-1"); err != nil {
+		t.Fatalf("recovered queue lost mission: %v", err)
+	}
+}
+
+func TestFileLockStaleRecovery(t *testing.T) {
+	dir := t.TempDir()
+	lock := filepath.Join(dir, ".queue.json.lock")
+	if err := os.WriteFile(lock, []byte("pid=999999 orphan"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	past := time.Now().Add(-2 * staleLockAfter)
+	if err := os.Chtimes(lock, past, past); err != nil {
+		t.Fatal(err)
+	}
+	unlock, err := FileLock(lock, 2*time.Second)
+	if err != nil {
+		t.Fatalf("stale lock not reclaimed: %v", err)
+	}
+	unlock()
+	if _, err := os.Stat(lock); !os.IsNotExist(err) {
+		t.Fatalf("lock not removed on unlock: %v", err)
 	}
 }
