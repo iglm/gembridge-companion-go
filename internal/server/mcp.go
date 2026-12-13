@@ -14,7 +14,7 @@ import (
 	"github.com/iglm/gembridge-companion-go/internal/p1tools"
 )
 
-const Version = "0.9.0"
+const Version = "0.9.1"
 
 type Tool struct {
 	Name        string         `json:"name"`
@@ -192,6 +192,39 @@ func (s *MCPServer) Handle(message any) map[string]any {
 	return map[string]any{"jsonrpc": "2.0", "id": id, "result": result}
 }
 
+// toolAnnotations declares the four MCP tool hints explicitly for every
+// tool (M8ven/OpenAI directory requirement). Classification follows the
+// handler's real behaviour: read-access tools never write; mixed tools can
+// write depending on arguments, so they are not read-only. Destructive
+// marks tools that can overwrite or terminally change existing state.
+// Idempotent marks tools whose repeated call adds no further effect.
+// Open-world marks the only tool that may reach the network (the optional
+// route-health probe inside queue brief); everything else is local.
+func toolAnnotations(t Tool) map[string]any {
+	destructive := map[string]bool{
+		"workflow_mission_transition":  true, // overwrites mission state
+		"workflow_mission_complete":    true, // terminal state change
+		"workflow_checkpoint_rollback": true, // restores files over current ones
+		"workflow_session_disposable":  true, // close ends the session
+		"workflow_retrieval_index":     true, // build replaces the index
+	}
+	idempotentWrite := map[string]bool{
+		"workflow_mission_next":      true, // operation_id claim key
+		"workflow_mission_heartbeat": true, // refreshes the same lease
+		"workflow_verify_incremental":  true, // cache converges to same state
+	}
+	openWorld := map[string]bool{
+		"workflow_queue_brief": true, // optional route-health HTTP probe
+	}
+	return map[string]any{
+		"readOnlyHint":    t.Access == "read",
+		"destructiveHint": destructive[t.Name],
+		"idempotentHint":  t.Access == "read" || idempotentWrite[t.Name],
+		"openWorldHint":   openWorld[t.Name],
+		"accessMode":      t.Access,
+	}
+}
+
 func (s *MCPServer) toolsList(params map[string]any) (map[string]any, error) {
 	phase := strings.ToLower(strOr(params["phase"], strOr(params["profile"], "")))
 	selected := Tools
@@ -223,7 +256,7 @@ func (s *MCPServer) toolsList(params map[string]any) (map[string]any, error) {
 		}
 		out = append(out, map[string]any{
 			"name": t.Name, "description": desc, "inputSchema": t.InputSchema,
-			"annotations": map[string]any{"readOnlyHint": t.Access == "read", "accessMode": t.Access},
+			"annotations": toolAnnotations(t),
 		})
 	}
 	return map[string]any{"tools": out}, nil
