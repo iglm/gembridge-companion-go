@@ -731,6 +731,11 @@ func (q *BatchQueue) SaveJSONUnlocked(path string) error {
 		_ = d.Sync()
 		d.Close()
 	}
+	// Bound queue.json.bak-* growth (external watchdog snapshots):
+	// archive the excess compressed with a verified sha256 manifest.
+	// Best effort: the save already succeeded, a pruning failure must
+	// never fail it or lose the live queue.
+	_ = PruneQueueBackups(dir, filepath.Base(path))
 	return nil
 }
 
