@@ -4,7 +4,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square" alt="License: MIT"></a>
   <a href="https://github.com/iglm/gembridge-companion-go/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/iglm/gembridge-companion-go/ci.yml?style=flat-square&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/Go-1.22-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.22">
-  <img src="https://img.shields.io/badge/estado-v0.5.0--resumen--cola-green?style=flat-square" alt="Estado: experimental">
+  <img src="https://img.shields.io/badge/estado-v0.6.0--gembridge--v0.12.0-green?style=flat-square" alt="Estado: experimental">
 </p>
 
 <p align="center"><strong>Español</strong> · <a href="https://lucasmateo.cloud">lucasmateo.cloud</a> · <a href="https://github.com/iglm">Perfil de Lucas Mateo Tabares Franco</a></p>
@@ -37,7 +37,15 @@ flowchart LR
     C --> H[Cuotas fail-closed]
 ```
 
-## Qué incluye hoy (v0.5.0, resumen de cola en una llamada)
+## Qué incluye hoy (v0.6.0, compatible con GemBridge v0.12.0)
+
+v0.6.0 (2026-12-13, ver
+[docs/compatibilidad-gembridge-v0120-2026-12-13.md](docs/compatibilidad-gembridge-v0120-2026-12-13.md)):
+compatibilidad verificada con GemBridge v0.12.0 de mingzi206-gh (MIT) y
+proceso companion en producción en lugar del Python, con la misma cola
+y sin reemparejar clientes.
+
+## Antes (v0.5.0, resumen de cola en una llamada)
 
 v0.5.0 (2026-12-13, ver
 [docs/herramientas-resumen-cola-2026-12-13.md](docs/herramientas-resumen-cola-2026-12-13.md)):
