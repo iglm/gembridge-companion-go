@@ -1,6 +1,6 @@
 // Package server is the Go port of the Python companion's server.py:
 // a newline-delimited JSON-RPC 2.0 MCP server over stdio exposing the
-// same 46 workflow_* tools, access modes and mixed-access validation.
+// same 47 workflow_* tools, access modes and mixed-access validation.
 package server
 
 import (
@@ -14,7 +14,7 @@ import (
 	"github.com/iglm/gembridge-companion-go/internal/p1tools"
 )
 
-const Version = "0.4.0"
+const Version = "0.5.0"
 
 type Tool struct {
 	Name        string         `json:"name"`
