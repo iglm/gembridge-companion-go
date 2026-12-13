@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="gembridge-companion-go">
+  <rect width="1200" height="300" fill="#0b3d2e"/>
+  <rect x="0" y="252" width="1200" height="48" fill="#0a2e22"/>
+  <text x="60" y="120" font-family="Verdana, sans-serif" font-size="54" font-weight="bold" fill="#ffffff">gembridge-companion-go</text>
+  <text x="62" y="172" font-family="Verdana, sans-serif" font-size="26" fill="#bfe3d4">Companion experimental en Go para GemBridge: misiones, evidencia y verificación</text>
+  <text x="62" y="282" font-family="Verdana, sans-serif" font-size="20" fill="#8fd0b6">Lucas Mateo Tabares Franco</text>
+</svg>
