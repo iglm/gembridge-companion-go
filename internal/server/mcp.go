@@ -14,7 +14,7 @@ import (
 	"github.com/iglm/gembridge-companion-go/internal/p1tools"
 )
 
-const Version = "0.8.0"
+const Version = "0.9.0"
 
 type Tool struct {
 	Name        string         `json:"name"`
