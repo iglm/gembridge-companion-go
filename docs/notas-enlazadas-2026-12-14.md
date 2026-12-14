@@ -12,3 +12,7 @@ Solo ideas, cero codigo GPL de zk; implementacion propia MIT en
 Ideas adicionales cosechadas, aun sin implementar: nota diaria, alias
 (ya soportado en parseo), busquedas guardadas, integracion con editor/LSP,
 configuracion por carpeta y deteccion de menciones sin enlace.
+
+## Crédito de origen
+
+Gracias a **zk-org** y a los contribuidores de [zk](https://github.com/zk-org/zk), proyecto bajo licencia GPL-3.0, del que se cosecharon solo ideas de notas enlazadas. No se copió código GPL; la implementación aquí es propia bajo MIT.
