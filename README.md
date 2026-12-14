@@ -4,7 +4,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square" alt="License: MIT"></a>
   <a href="https://github.com/iglm/gembridge-companion-go/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/iglm/gembridge-companion-go/ci.yml?style=flat-square&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/Go-1.22-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.22">
-  <img src="https://img.shields.io/badge/estado-v0.9.1--gembridge--v0.12.0-green?style=flat-square" alt="Estado: experimental">
+  <img src="https://img.shields.io/badge/estado-v0.9.2--gembridge--v0.12.0-green?style=flat-square" alt="Estado: experimental">
 </p>
 
 <p align="center"><strong>Español</strong> · <a href="https://lucasmateo.cloud">lucasmateo.cloud</a> · <a href="https://github.com/iglm">Perfil de Lucas Mateo Tabares Franco</a></p>
@@ -39,7 +39,14 @@ flowchart LR
     C --> H[Cuotas fail-closed]
 ```
 
-## Qué incluye hoy (v0.9.1, compatible con GemBridge v0.12.0)
+## Qué incluye hoy (v0.9.2, compatible con GemBridge v0.12.0)
+
+v0.9.2 (2026-12-13, M-126): paridad con upstream GemBridge 989dda84 en
+`initialize`: `serverInfo.title` desde protocolo 2025-06-18 y
+`websiteUrl` + `icons` SVG en data URI desde 2025-11-25, sin red ni
+base64 pesado. Los favicons HTTP y el test OCR de Windows son del
+gateway principal, no de este companion, y no se copiaron. Sin
+redespliegue de producción en esta pasada.
 
 v0.9.1 (2026-12-13): las 48 herramientas declaran las cuatro anotaciones MCP (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) como booleanos explícitos según su comportamiento real, requisito de directorios MCP como M8ven; listo para el próximo despliegue, producción sigue en v0.9.0 hasta redesplegar verificado. v0.9.0 (2026-12-13, ver
 [docs/rotacion-respaldos-presupuesto-v090-2026-12-13.md](docs/rotacion-respaldos-presupuesto-v090-2026-12-13.md)):
