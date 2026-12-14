@@ -14,7 +14,7 @@ import (
 	"github.com/iglm/gembridge-companion-go/internal/p1tools"
 )
 
-const Version = "0.9.1"
+const Version = "0.9.2"
 
 type Tool struct {
 	Name        string         `json:"name"`
@@ -172,10 +172,24 @@ func (s *MCPServer) Handle(message any) map[string]any {
 	switch method {
 	case "initialize":
 		pv := strOr(params["protocolVersion"], "2024-11-05")
+		info := map[string]any{"name": "gembridge-companion-go", "version": Version}
+		// Upstream GemBridge 989dda84: title desde 2025-06-18 e icons
+		// desde 2025-11-25. Icono SVG propio en data URI, sin red ni bloat.
+		if pv >= "2025-06-18" {
+			info["title"] = "GemBridge Companion Go"
+		}
+		if pv >= "2025-11-25" {
+			info["websiteUrl"] = "https://github.com/iglm/gembridge-companion-go"
+			info["icons"] = []any{map[string]any{
+				"src":      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 19.5V11.5a8 8 0 0 1 16 0v8M2 19.5h20M9 19.5V15a3 3 0 0 1 6 0v4.5' fill='none' stroke='%2316a34a' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E",
+				"mimeType": "image/svg+xml",
+				"sizes":    []any{"any"},
+			}}
+		}
 		result = map[string]any{
 			"protocolVersion": pv,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
-			"serverInfo":      map[string]any{"name": "gembridge-companion-go", "version": Version},
+			"serverInfo":      info,
 		}
 	case "ping":
 		result = map[string]any{}
