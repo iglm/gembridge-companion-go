@@ -26,7 +26,7 @@ func TestLiveWireClaimHeartbeatDeliver(t *testing.T) {
 		t.Fatalf("list pending: %+v %v", tasks, err)
 	}
 	claimed, err := s.Claim(id, "gemini")
-	if err != nil || claimed.State != "reclamada" || !strings.Contains(claimed.Body, "Haz la prueba") {
+	if err != nil || claimed.State != "reclamada" || !strings.Contains(claimed.Body, "Haz la prueba") || !strings.Contains(claimed.Contrato, "chase-gembridge-v1") {
 		t.Fatalf("claim: %+v %v", claimed, err)
 	}
 	if _, err := s.Claim(id, "otro"); err == nil {
@@ -41,7 +41,7 @@ func TestLiveWireClaimHeartbeatDeliver(t *testing.T) {
 	if _, err := s.Deliver(id, "gemini", "corto"); err == nil {
 		t.Fatal("short delivery must fail")
 	}
-	result := "# Resultado\n\nQué se hizo: la prueba completa del cableado.\n\n## Evidencia\n\n- comando go test ./... verde, conteo 1/1, ruta encargos/" + id + ".resultado.md, hash verificable en el archivo.\n"
+	result := "# Resultado\n\nQué se hizo: la prueba completa del cableado.\n\n## Evidencia\n\n- comando go test ./... verde, conteo 1/1, ruta encargos/" + id + ".resultado.md\narchivos_tocados: ninguno\n"
 	done, err := s.Deliver(id, "gemini", result)
 	if err != nil || done.State != "entregada" {
 		t.Fatalf("deliver: %+v %v", done, err)
@@ -65,5 +65,21 @@ func TestExpiredLeaseReclaimAndTraversal(t *testing.T) {
 	}
 	if _, err := s.Deliver(id, "gemini", strings.Repeat("evidencia ", 30)); err == nil {
 		t.Fatal("non-holder must not deliver")
+	}
+}
+
+func TestDeliverRejectsSecretAndBadHash(t *testing.T) {
+	s, id := seed(t)
+	if _, err := s.Claim(id, "gemini"); err != nil {
+		t.Fatal(err)
+	}
+	secret := "ghp_" + strings.Repeat("b", 24)
+	bad := "# Resultado\n\n## Evidencia\n\narchivos_tocados: ninguno\n- token: " + secret + "\n" + strings.Repeat("detalle. ", 20)
+	if _, err := s.Deliver(id, "gemini", bad); err == nil || strings.Contains(err.Error(), secret) {
+		t.Fatalf("secret delivery must fail without echo: %v", err)
+	}
+	noHash := "# Resultado\n\n## Evidencia\n\n- comando corrido, créeme.\n" + strings.Repeat("detalle. ", 20)
+	if _, err := s.Deliver(id, "gemini", noHash); err == nil {
+		t.Fatal("evidence without hashes or archivos_tocados must fail")
 	}
 }

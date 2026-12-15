@@ -19,10 +19,14 @@
 package chaseencargos
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -62,7 +66,14 @@ type Task struct {
 	Worker    string `json:"worker,omitempty"`
 	ExpiresAt string `json:"lease_vence,omitempty"`
 	Body      string `json:"encargo,omitempty"`
+	Contrato  string `json:"contrato,omitempty"`
 }
+
+// ContractSummary is the compact dossier Gemini receives on claim:
+// the inviolable rules, without re-sending history or folders.
+// Full text: docs/contrato-chase-gembridge.md (chase-gembridge-v1).
+const ContractSummary = "contrato chase-gembridge-v1: trabaja solo en encargos/ e informes/ del workspace; sin shell arbitrario, sin secretos, sin editar el encargo; heartbeat cada 10 min; entrega con ## Evidencia y una línea '- sha256: <64 hex>  <ruta-relativa>' por archivo tocado o 'archivos_tocados: ninguno'; Chase verifica mecánicamente a 0 tokens (productor != verificador)."
+
 
 func validID(id string) bool {
 	if !strings.HasPrefix(id, "ENC-") || len(id) > 120 {
@@ -118,6 +129,7 @@ func (s *Store) stateOf(id string, withBody bool) (Task, error) {
 	}
 	if withBody {
 		t.Body = string(data)
+		t.Contrato = ContractSummary
 	}
 	if l := s.readLease(id); l != nil {
 		t.Worker = l.Worker
@@ -316,9 +328,8 @@ func (s *Store) Deliver(id, worker, result string) (Task, error) {
 	if len(result) > MaxResultBytes {
 		return Task{}, fmt.Errorf("resultado demasiado grande (%d bytes, máximo %d)", len(result), MaxResultBytes)
 	}
-	low := strings.ToLower(result)
-	if !strings.Contains(low, "evidencia") && !strings.Contains(low, "evidence") {
-		return Task{}, fmt.Errorf("el resultado debe traer sección de evidencia verificable (rutas, comandos, hashes, enlaces, conteos)")
+	if problems := contractProblems(s.Dir, result); len(problems) > 0 {
+		return Task{}, fmt.Errorf("entrega rechazada por contrato chase-gembridge-v1: %s", strings.Join(problems, "; "))
 	}
 	if err := writeAtomic(s.path(id, ".resultado.md"), []byte(result+"\n")); err != nil {
 		return Task{}, err
@@ -329,4 +340,74 @@ func (s *Store) Deliver(id, worker, result string) (Task, error) {
 		os.Remove(s.path(id, ".verificacion.md"))
 	}
 	return s.stateOf(id, false)
+}
+
+var (
+	evidenceHeading = regexp.MustCompile(`(?im)^#{1,6}\s*(evidencia|evidence)\b`)
+	noFilesDeclared = regexp.MustCompile(`(?im)^\s*archivos_tocados:\s*ninguno\s*$`)
+	hashLine        = regexp.MustCompile("(?im)^\\s*[-*]?\\s*sha256:\\s*([0-9a-fA-F]{64})\\s+(\\S.*?)\\s*$")
+	secretPatterns  = []struct {
+		name string
+		re   *regexp.Regexp
+	}{
+		{"clave privada", regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----`)},
+		{"token GitHub", regexp.MustCompile(`\b(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b|github_pat_[A-Za-z0-9_]{20,}`)},
+		{"clave API", regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{20,}\b|\bAKIA[0-9A-Z]{16}\b`)},
+		{"bearer token", regexp.MustCompile(`(?i)\bbearer\s+[A-Za-z0-9._-]{24,}`)},
+		{"secreto asignado", regexp.MustCompile("(?i)\\b(password|passwd|api[_-]?key|secret|token)\\s*[:=]\\s*[^\\s`]{8,}")},
+	}
+)
+
+// contractProblems mirrors Chase's verifier (contrato
+// chase-gembridge-v1) so a bad delivery is refused at the bridge
+// instead of travelling: evidence heading, SHA-256 lines verified
+// against disk inside the workspace (parent of encargos/), no
+// secrets (type only, never the value).
+func contractProblems(dir, result string) []string {
+	var problems []string
+	if !evidenceHeading.MatchString(result) {
+		problems = append(problems, "falta encabezado de evidencia (## Evidencia)")
+	}
+	for _, sp := range secretPatterns {
+		if sp.re.MatchString(result) {
+			problems = append(problems, "posible secreto ("+sp.name+"); retíralo")
+		}
+	}
+	matches := hashLine.FindAllStringSubmatch(result, -1)
+	if len(matches) == 0 && !noFilesDeclared.MatchString(result) {
+		problems = append(problems, "evidencia sin hashes: '- sha256: <64 hex>  <ruta-relativa>' por archivo o 'archivos_tocados: ninguno'")
+	}
+	workspace := filepath.Dir(dir)
+	wsReal, err := filepath.EvalSymlinks(workspace)
+	if err != nil {
+		wsReal = workspace
+	}
+	for _, m := range matches {
+		want, rel := strings.ToLower(m[1]), strings.TrimSpace(m[2])
+		if filepath.IsAbs(rel) {
+			problems = append(problems, "ruta de evidencia absoluta no permitida: "+rel)
+			continue
+		}
+		real, err := filepath.EvalSymlinks(filepath.Join(workspace, filepath.Clean(rel)))
+		if err != nil {
+			problems = append(problems, "archivo de evidencia no existe en el workspace: "+rel)
+			continue
+		}
+		if real != wsReal && !strings.HasPrefix(real, wsReal+string(filepath.Separator)) {
+			problems = append(problems, "ruta de evidencia fuera del workspace: "+rel)
+			continue
+		}
+		f, err := os.Open(real)
+		if err != nil {
+			problems = append(problems, "no se pudo leer el archivo de evidencia: "+rel)
+			continue
+		}
+		h := sha256.New()
+		_, copyErr := io.Copy(h, io.LimitReader(f, 64<<20+1))
+		f.Close()
+		if copyErr != nil || hex.EncodeToString(h.Sum(nil)) != want {
+			problems = append(problems, "sha256 no coincide con el archivo en disco: "+rel)
+		}
+	}
+	return problems
 }

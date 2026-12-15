@@ -18,3 +18,5 @@ the MCP tool `workflow_chase_encargos`:
 Safety: validated IDs (no path traversal), no shell, no caller paths,
 atomic writes inside `encargos/`, verified delivery is final and a
 rejected one may be redelivered.
+
+Full contract: [contrato-chase-gembridge.en.md](contrato-chase-gembridge.en.md).

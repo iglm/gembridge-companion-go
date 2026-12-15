@@ -18,3 +18,5 @@ GemBridge, los trabaja sin mensajero humano con la herramienta MCP
 Seguridad: IDs validados (sin path traversal), sin shell, sin rutas
 del llamador, escrituras atómicas dentro de `encargos/`, entrega
 verificada es final y la rechazada puede reentregarse.
+
+Contrato completo: [contrato-chase-gembridge.md](contrato-chase-gembridge.md).
