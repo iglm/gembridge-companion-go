@@ -15,6 +15,7 @@ import (
 	"github.com/iglm/gembridge-companion-go/internal/blockerinbox"
 	"github.com/iglm/gembridge-companion-go/internal/contexttools"
 	"github.com/iglm/gembridge-companion-go/internal/delegatetools"
+	"github.com/iglm/gembridge-companion-go/internal/externalhands"
 	"github.com/iglm/gembridge-companion-go/internal/inspectortools"
 	"github.com/iglm/gembridge-companion-go/internal/missionqueue"
 	"github.com/iglm/gembridge-companion-go/internal/opspatterns"
@@ -1126,5 +1127,40 @@ func (c *Companion) Handlers() map[string]Handler {
 		"workflow_self_update_check":           c.hSelfUpdateCheck,
 		"workflow_queue_brief":                 c.hQueueBrief,
 		"workflow_package_preflight":           c.hPackagePreflight,
+		"workflow_external_hands":              c.hExternalHands,
+	}
+}
+
+// hExternalHands: bounded read-only external hands. File inspection is
+// confined to the workspace/read roots; network/web actions reject
+// private destinations. No shell, cookies, credentials or writes, and
+// OAuth/pairing state is never touched.
+func (c *Companion) hExternalHands(args map[string]any) (map[string]any, error) {
+	action := strings.ToLower(strings.TrimSpace(strOr(args["action"], "capabilities")))
+	switch action {
+	case "capabilities":
+		return externalhands.Capabilities(), nil
+	case "inspect_file":
+		raw := strVal(args["path"])
+		if strings.TrimSpace(raw) == "" {
+			return nil, fmt.Errorf("path is required for inspect_file")
+		}
+		resolved, err := c.workspacePath(raw)
+		if err != nil {
+			return nil, err
+		}
+		root := c.Workspace
+		if alias, _, ok := strings.Cut(raw, ":"); ok {
+			if base, exists := c.ReadRoots[alias]; exists {
+				root = base
+			}
+		}
+		return externalhands.InspectFile(root, resolved)
+	case "network_diagnose":
+		return externalhands.NetworkDiagnose(strVal(args["url"]))
+	case "web_read":
+		return externalhands.WebRead(strVal(args["url"]))
+	default:
+		return nil, fmt.Errorf("action must be capabilities, inspect_file, network_diagnose or web_read")
 	}
 }

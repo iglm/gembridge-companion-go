@@ -1,6 +1,6 @@
 // Package server is the Go port of the Python companion's server.py:
 // a newline-delimited JSON-RPC 2.0 MCP server over stdio exposing the
-// 48 workflow_* tools, access modes and mixed-access validation.
+// 49 workflow_* tools, access modes and mixed-access validation.
 package server
 
 import (
@@ -14,7 +14,7 @@ import (
 	"github.com/iglm/gembridge-companion-go/internal/p1tools"
 )
 
-const Version = "0.9.2"
+const Version = "0.10.0"
 
 type Tool struct {
 	Name        string         `json:"name"`
@@ -34,6 +34,16 @@ func init() {
 	if err := json.Unmarshal([]byte(phaseProfilesJSON), &PhaseProfiles); err != nil {
 		panic(err)
 	}
+	Tools = append(Tools, Tool{
+		Name:        "workflow_external_hands",
+		Description: "Bounded read-only external hands: capabilities, safe workspace file inspection (hash, symlink-contained), public network diagnosis and bounded public web reading. Anti-SSRF on URL, DNS and redirects; no shell, cookies, credentials or writes.",
+		InputSchema: map[string]any{"type": "object", "properties": map[string]any{
+			"action": map[string]any{"type": "string", "enum": []string{"capabilities", "inspect_file", "network_diagnose", "web_read"}},
+			"path":   map[string]any{"type": "string", "description": "Workspace-relative path or read-root alias for inspect_file"},
+			"url":    map[string]any{"type": "string", "description": "Public http/https URL for network_diagnose or web_read"},
+		}, "required": []string{"action"}, "additionalProperties": false},
+		Access: "read",
+	})
 	toolByName = map[string]Tool{}
 	for _, t := range Tools {
 		toolByName[t.Name] = t
@@ -172,24 +182,10 @@ func (s *MCPServer) Handle(message any) map[string]any {
 	switch method {
 	case "initialize":
 		pv := strOr(params["protocolVersion"], "2024-11-05")
-		info := map[string]any{"name": "gembridge-companion-go", "version": Version}
-		// Upstream GemBridge 989dda84: title desde 2025-06-18 e icons
-		// desde 2025-11-25. Icono SVG propio en data URI, sin red ni bloat.
-		if pv >= "2025-06-18" {
-			info["title"] = "GemBridge Companion Go"
-		}
-		if pv >= "2025-11-25" {
-			info["websiteUrl"] = "https://github.com/iglm/gembridge-companion-go"
-			info["icons"] = []any{map[string]any{
-				"src":      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 19.5V11.5a8 8 0 0 1 16 0v8M2 19.5h20M9 19.5V15a3 3 0 0 1 6 0v4.5' fill='none' stroke='%2316a34a' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E",
-				"mimeType": "image/svg+xml",
-				"sizes":    []any{"any"},
-			}}
-		}
 		result = map[string]any{
 			"protocolVersion": pv,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
-			"serverInfo":      info,
+			"serverInfo":      map[string]any{"name": "gembridge-companion-go", "version": Version},
 		}
 	case "ping":
 		result = map[string]any{}
@@ -223,12 +219,13 @@ func toolAnnotations(t Tool) map[string]any {
 		"workflow_retrieval_index":     true, // build replaces the index
 	}
 	idempotentWrite := map[string]bool{
-		"workflow_mission_next":      true, // operation_id claim key
-		"workflow_mission_heartbeat": true, // refreshes the same lease
-		"workflow_verify_incremental":  true, // cache converges to same state
+		"workflow_mission_next":       true, // operation_id claim key
+		"workflow_mission_heartbeat":  true, // refreshes the same lease
+		"workflow_verify_incremental": true, // cache converges to same state
 	}
 	openWorld := map[string]bool{
-		"workflow_queue_brief": true, // optional route-health HTTP probe
+		"workflow_queue_brief":    true, // optional route-health HTTP probe
+		"workflow_external_hands": true, // bounded public network/web reads
 	}
 	return map[string]any{
 		"readOnlyHint":    t.Access == "read",

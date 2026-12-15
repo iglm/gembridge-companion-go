@@ -13,7 +13,7 @@
 
 Companion en **Go** para GemBridge, de **Lucas Mateo Tabares Franco**.
 Proyecto independiente y público con **paridad completa** frente al companion
-Python (`iglm/gembridge-companion` v0.5.1): **48 herramientas MCP
+Python (`iglm/gembridge-companion` v0.5.1): **49 herramientas MCP
 `workflow_*`**, cola de misiones con compuerta de evidencia, delegación
 zero-wait, cuotas, contexto, checkpoints y ops, en un binario único y solo
 biblioteca estándar. Se actualiza a la par con la rama original de GemBridge
@@ -41,7 +41,7 @@ flowchart LR
 
 ## Qué incluye hoy (v0.9.1, compatible con GemBridge v0.12.0)
 
-v0.9.1 (2026-12-13): las 48 herramientas declaran las cuatro anotaciones MCP (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) como booleanos explícitos según su comportamiento real, requisito de directorios MCP como M8ven; listo para el próximo despliegue, producción sigue en v0.9.0 hasta redesplegar verificado. v0.9.0 (2026-12-13, ver
+v0.10.0 (2026-12-15): mano externa segura de solo lectura `workflow_external_hands` — inspección de archivos del workspace, diagnóstico de red y lectura web acotada, anti-SSRF, sin shell/cookies/credenciales y sin tocar OAuth/emparejamientos. Detalle: [docs/manos-externas-seguras.md](docs/manos-externas-seguras.md) / [EN](docs/manos-externas-seguras.en.md). v0.9.1 (2026-12-13): las 48 herramientas declaran las cuatro anotaciones MCP (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) como booleanos explícitos según su comportamiento real, requisito de directorios MCP como M8ven; listo para el próximo despliegue, producción sigue en v0.9.0 hasta redesplegar verificado. v0.9.0 (2026-12-13, ver
 [docs/rotacion-respaldos-presupuesto-v090-2026-12-13.md](docs/rotacion-respaldos-presupuesto-v090-2026-12-13.md)):
 rotación automática de respaldos `queue.json.bak-*` tras cada
 guardado —20 recientes + 1 diario por 14 días + 1 semanal por
@@ -114,7 +114,7 @@ huérfanos, y `route-check` que distingue ruta sana de servicio en 5xx.
 
 | Paquete | Qué resuelve |
 |---|---|
-| `internal/server` | Servidor MCP JSON-RPC 2.0 por stdio: 48 herramientas `workflow_*`, modos read/write/mixed, compuerta de evidencia, delegación |
+| `internal/server` | Servidor MCP JSON-RPC 2.0 por stdio: 49 herramientas `workflow_*`, modos read/write/mixed, compuerta de evidencia, delegación |
 | `internal/missionqueue` | Cola de tandas con máquina de estados, persistencia JSON schema v2, revisión, lock portable, reapertura enlazada |
 | `internal/companion` | Cola S/M/L con lease, heartbeat, bloqueos `B-*` y verificador distinto del productor |
 | `internal/contexttools` | Selector de contexto, perfil CSV, checkpoints diff/rollback, resume de sesión + CLI |
@@ -178,7 +178,7 @@ de GemBridge o del companion Python se revisa y se porta a la par.
 ## English summary
 
 Go companion for GemBridge by Lucas Mateo Tabares Franco, at full parity
-with the Python companion: 48 MCP workflow tools over stdio JSON-RPC 2.0,
+with the Python companion: 49 MCP workflow tools over stdio JSON-RPC 2.0,
 mission queue with a verifiable-evidence gate (hash-bound report plus
 executed-test record, distinct verifier), package preflight for
 Xbox/Windows/Android separating server metadata checks from on-device
