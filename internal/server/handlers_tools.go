@@ -15,6 +15,7 @@ import (
 	"github.com/iglm/gembridge-companion-go/internal/blockerinbox"
 	"github.com/iglm/gembridge-companion-go/internal/contexttools"
 	"github.com/iglm/gembridge-companion-go/internal/delegatetools"
+	"github.com/iglm/gembridge-companion-go/internal/chaseencargos"
 	"github.com/iglm/gembridge-companion-go/internal/externalhands"
 	"github.com/iglm/gembridge-companion-go/internal/inspectortools"
 	"github.com/iglm/gembridge-companion-go/internal/missionqueue"
@@ -1128,6 +1129,7 @@ func (c *Companion) Handlers() map[string]Handler {
 		"workflow_queue_brief":                 c.hQueueBrief,
 		"workflow_package_preflight":           c.hPackagePreflight,
 		"workflow_external_hands":              c.hExternalHands,
+		"workflow_chase_encargos":              c.hChaseEncargos,
 	}
 }
 
@@ -1163,4 +1165,51 @@ func (c *Companion) hExternalHands(args map[string]any) (map[string]any, error) 
 	default:
 		return nil, fmt.Errorf("action must be capabilities, inspect_file, network_diagnose or web_read")
 	}
+}
+
+// hChaseEncargos: live wire for Chase assignments. The encargos dir
+// lives inside the GemBridge workspace (CHASE_SHARED_DIR on the Chase
+// side points at the same folder). No shell, no paths from the caller.
+func (c *Companion) hChaseEncargos(args map[string]any) (map[string]any, error) {
+	store := &chaseencargos.Store{Dir: filepath.Join(c.Workspace, "encargos")}
+	action := strings.ToLower(strings.TrimSpace(strOr(args["action"], "list")))
+	switch action {
+	case "list":
+		limit := 20
+		if f, ok := args["limit"].(float64); ok && f > 0 {
+			limit = int(f)
+		}
+		onlyPending, _ := args["only_pending"].(bool)
+		tasks, err := store.List(onlyPending, limit)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"encargos": tasks, "total": len(tasks),
+			"siguiente": "reclama con action=claim id=<ENC-...> worker=gemini; entrega con action=deliver y sección de evidencia"}, nil
+	case "status":
+		t, err := store.Status(strVal(args["id"]))
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"encargo": t}, nil
+	case "claim":
+		t, err := store.Claim(strVal(args["id"]), strOr(args["worker"], "gemini"))
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"encargo": t, "siguiente": "heartbeat cada 10 min; entrega resultado con evidencia"}, nil
+	case "heartbeat":
+		t, err := store.Heartbeat(strVal(args["id"]), strOr(args["worker"], "gemini"))
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"encargo": t}, nil
+	case "deliver":
+		t, err := store.Deliver(strVal(args["id"]), strOr(args["worker"], "gemini"), strVal(args["result"]))
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"encargo": t, "siguiente": "Chase verifica mecánicamente; productor != verificador"}, nil
+	}
+	return nil, fmt.Errorf("action must be list, status, claim, heartbeat or deliver")
 }

@@ -13,7 +13,7 @@
 
 Companion en **Go** para GemBridge, de **Lucas Mateo Tabares Franco**.
 Proyecto independiente y público con **paridad completa** frente al companion
-Python (`iglm/gembridge-companion` v0.5.1): **49 herramientas MCP
+Python (`iglm/gembridge-companion` v0.5.1): **50 herramientas MCP
 `workflow_*`**, cola de misiones con compuerta de evidencia, delegación
 zero-wait, cuotas, contexto, checkpoints y ops, en un binario único y solo
 biblioteca estándar. Se actualiza a la par con la rama original de GemBridge
@@ -114,7 +114,7 @@ huérfanos, y `route-check` que distingue ruta sana de servicio en 5xx.
 
 | Paquete | Qué resuelve |
 |---|---|
-| `internal/server` | Servidor MCP JSON-RPC 2.0 por stdio: 49 herramientas `workflow_*`, modos read/write/mixed, compuerta de evidencia, delegación |
+| `internal/server` | Servidor MCP JSON-RPC 2.0 por stdio: 50 herramientas `workflow_*`, modos read/write/mixed, compuerta de evidencia, delegación |
 | `internal/missionqueue` | Cola de tandas con máquina de estados, persistencia JSON schema v2, revisión, lock portable, reapertura enlazada |
 | `internal/companion` | Cola S/M/L con lease, heartbeat, bloqueos `B-*` y verificador distinto del productor |
 | `internal/contexttools` | Selector de contexto, perfil CSV, checkpoints diff/rollback, resume de sesión + CLI |
@@ -178,7 +178,7 @@ de GemBridge o del companion Python se revisa y se porta a la par.
 ## English summary
 
 Go companion for GemBridge by Lucas Mateo Tabares Franco, at full parity
-with the Python companion: 49 MCP workflow tools over stdio JSON-RPC 2.0,
+with the Python companion: 50 MCP workflow tools over stdio JSON-RPC 2.0,
 mission queue with a verifiable-evidence gate (hash-bound report plus
 executed-test record, distinct verifier), package preflight for
 Xbox/Windows/Android separating server metadata checks from on-device

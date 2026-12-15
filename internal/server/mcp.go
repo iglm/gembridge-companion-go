@@ -1,6 +1,6 @@
 // Package server is the Go port of the Python companion's server.py:
 // a newline-delimited JSON-RPC 2.0 MCP server over stdio exposing the
-// 49 workflow_* tools, access modes and mixed-access validation.
+// 50 workflow_* tools, access modes and mixed-access validation.
 package server
 
 import (
@@ -14,7 +14,7 @@ import (
 	"github.com/iglm/gembridge-companion-go/internal/p1tools"
 )
 
-const Version = "0.10.0"
+const Version = "0.11.0"
 
 type Tool struct {
 	Name        string         `json:"name"`
@@ -44,6 +44,19 @@ func init() {
 		}, "required": []string{"action"}, "additionalProperties": false},
 		Access: "read",
 	})
+	Tools = append(Tools, Tool{
+		Name:        "workflow_chase_encargos",
+		Description: "Live wire Chase<->Gemini: list/claim/heartbeat/deliver big assignments Chase left in the shared workspace encargos/ dir. Claim takes an atomic 30-min lease (live lease never stolen), only the holder heartbeats/delivers, delivery needs an evidence section; Chase verifies mechanically afterwards. Actions: list, status (read); claim, heartbeat, deliver (write).",
+		InputSchema: map[string]any{"type": "object", "properties": map[string]any{
+			"action":       map[string]any{"type": "string", "enum": []string{"list", "status", "claim", "heartbeat", "deliver"}},
+			"id":           map[string]any{"type": "string", "description": "ENC-... assignment id"},
+			"worker":       map[string]any{"type": "string", "description": "Worker name, e.g. gemini"},
+			"result":       map[string]any{"type": "string", "description": "Delivery markdown with evidence section (deliver)"},
+			"only_pending": map[string]any{"type": "boolean"},
+			"limit":        map[string]any{"type": "integer"},
+		}, "required": []string{"action"}, "additionalProperties": false},
+		Access: "mixed",
+	})
 	toolByName = map[string]Tool{}
 	for _, t := range Tools {
 		toolByName[t.Name] = t
@@ -54,6 +67,7 @@ var mixedTools = map[string]bool{
 	"workflow_mission_next": true, "workflow_quota_invoice": true,
 	"workflow_session_disposable": true, "workflow_retrieval_index": true,
 	"workflow_delivery_receipt": true, "workflow_ops_observe": true,
+	"workflow_chase_encargos": true,
 }
 
 // ValidateMixedAccess mirrors _validate_mixed_access (fail-closed).
@@ -114,6 +128,15 @@ func ValidateMixedAccess(name string, args map[string]any) (string, error) {
 			return "write", nil
 		}
 		return "read", nil
+	case "workflow_chase_encargos":
+		action := strings.ToLower(strings.TrimSpace(strOr(args["action"], "list")))
+		switch action {
+		case "list", "status":
+			return "read", nil
+		case "claim", "heartbeat", "deliver":
+			return "write", nil
+		}
+		return "", fmt.Errorf("action must be list, status, claim, heartbeat or deliver")
 	case "workflow_ops_observe":
 		persist, ok := args["persist"].(bool)
 		if _, present := args["persist"]; present && !ok {
