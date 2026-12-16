@@ -31,10 +31,10 @@ func call(t *testing.T, s *MCPServer, name string, args map[string]any) map[stri
 	return payload
 }
 
-func TestRegistry50ToolsAllHandled(t *testing.T) {
+func TestRegistry51ToolsAllHandled(t *testing.T) {
 	s, _ := newTestServer(t)
-	if len(Tools) != 50 {
-		t.Fatalf("tools=%d want 50", len(Tools))
+	if len(Tools) != 51 {
+		t.Fatalf("tools=%d want 51", len(Tools))
 	}
 	for _, tool := range Tools {
 		if _, ok := s.handlers[tool.Name]; !ok {
@@ -43,7 +43,7 @@ func TestRegistry50ToolsAllHandled(t *testing.T) {
 	}
 	resp := s.Handle(map[string]any{"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": map[string]any{}})
 	tools := resp["result"].(map[string]any)["tools"].([]map[string]any)
-	if len(tools) != 50 {
+	if len(tools) != 51 {
 		t.Fatalf("tools/list=%d", len(tools))
 	}
 	resp = s.Handle(map[string]any{"jsonrpc": "2.0", "id": 3, "method": "initialize", "params": map[string]any{}})
@@ -61,7 +61,7 @@ func TestToolAnnotationsComplete(t *testing.T) {
 	s, _ := newTestServer(t)
 	resp := s.Handle(map[string]any{"jsonrpc": "2.0", "id": 4, "method": "tools/list", "params": map[string]any{}})
 	tools := resp["result"].(map[string]any)["tools"].([]map[string]any)
-	if len(tools) != 50 {
+	if len(tools) != 51 {
 		t.Fatalf("tools/list=%d", len(tools))
 	}
 	byName := map[string]map[string]any{}

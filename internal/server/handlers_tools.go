@@ -14,8 +14,9 @@ import (
 	"github.com/iglm/gembridge-companion-go/internal/batchtools"
 	"github.com/iglm/gembridge-companion-go/internal/blockerinbox"
 	"github.com/iglm/gembridge-companion-go/internal/contexttools"
-	"github.com/iglm/gembridge-companion-go/internal/delegatetools"
 	"github.com/iglm/gembridge-companion-go/internal/chaseencargos"
+	"github.com/iglm/gembridge-companion-go/internal/chaseparity"
+	"github.com/iglm/gembridge-companion-go/internal/delegatetools"
 	"github.com/iglm/gembridge-companion-go/internal/externalhands"
 	"github.com/iglm/gembridge-companion-go/internal/inspectortools"
 	"github.com/iglm/gembridge-companion-go/internal/missionqueue"
@@ -1130,6 +1131,7 @@ func (c *Companion) Handlers() map[string]Handler {
 		"workflow_package_preflight":           c.hPackagePreflight,
 		"workflow_external_hands":              c.hExternalHands,
 		"workflow_chase_encargos":              c.hChaseEncargos,
+		"workflow_chase_parity":                c.hChaseParity,
 	}
 }
 
@@ -1212,4 +1214,30 @@ func (c *Companion) hChaseEncargos(args map[string]any) (map[string]any, error) 
 		return map[string]any{"encargo": t, "siguiente": "Chase verifica mecánicamente; productor != verificador"}, nil
 	}
 	return nil, fmt.Errorf("action must be list, status, claim, heartbeat or deliver")
+}
+
+// hChaseParity: read-only Chase parity planning/verification. No shell,
+// network, secrets or writes; execution stays in Chase.
+func (c *Companion) hChaseParity(args map[string]any) (map[string]any, error) {
+	action := strings.ToLower(strings.TrimSpace(strOr(args["action"], "capabilities")))
+	ram, _ := args["ram_gb"].(float64)
+	switch action {
+	case "capabilities":
+		return chaseparity.Capabilities(), nil
+	case "swarm_plan":
+		return chaseparity.SwarmPlan(strList(args["tasks"]), ram)
+	case "filita_plan":
+		return chaseparity.FilitaPlan(strList(args["tasks"]), strVal(args["current"]))
+	case "local_model":
+		return chaseparity.LocalModelAdvice(ram)
+	case "auxiliaries":
+		return chaseparity.Auxiliaries(), nil
+	case "chainlog_verify":
+		return chaseparity.ChainlogVerify(strList(args["lines"]))
+	case "panel_llm":
+		return chaseparity.PanelLLM(), nil
+	case "reasoning_format":
+		return chaseparity.ReasoningFormat(strVal(args["thoughts"]))
+	}
+	return nil, fmt.Errorf("action must be capabilities, swarm_plan, filita_plan, local_model, auxiliaries, chainlog_verify, panel_llm or reasoning_format")
 }

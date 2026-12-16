@@ -1,0 +1,354 @@
+// Package chaseparity brings the GemBridge companion up to par with
+// Chase (2026-12-16 super-update): swarm/subagent planning, the
+// person-like filita queue, local-model advice by RAM, the auxiliary
+// model map, hash-chain (chainlog) verification and visible-reasoning
+// formatting. Everything here is deterministic, read-only planning and
+// verification: no shell, no network, no secrets, no writes, no model
+// calls. Execution stays in Chase; the companion plans and verifies.
+package chaseparity
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// Capabilities is the parity map: what Chase gained, what the companion
+// now exposes, and what deliberately never crosses this boundary.
+func Capabilities() map[string]any {
+	return map[string]any{
+		"contract": "chase-gembridge-v1",
+		"parity": []map[string]any{
+			{"chase": "herramientas en paralelo + subagentes + Swarm (M-296/M-299)", "companion": "workflow_chase_parity action=swarm_plan: descompone, detecta dependencias, asigna roles y tandas", "mode": "plan"},
+			{"chase": "filita tipo persona (M-300)", "companion": "action=filita_plan: FIFO por tandas de 12, acuse y atajo rapido local", "mode": "plan"},
+			{"chase": "modelo local propio sin Ollama (M-280/M-281)", "companion": "action=local_model: recomendacion por RAM probada en espanol", "mode": "advice"},
+			{"chase": "auxiliares locales y por categoria (M-291/M-292)", "companion": "action=auxiliaries: mapa de 11 clases, local primero", "mode": "advice"},
+			{"chase": "blockchain chainlog (M-301)", "companion": "action=chainlog_verify: verifica cadena de hashes JSONL y raiz Merkle", "mode": "verify"},
+			{"chase": "panel LLM mensual + tesoros OpenRouter (M-294/M-295)", "companion": "action=panel_llm: como decidir por trabajo, sin precios congelados", "mode": "advice"},
+			{"chase": "reasoning visible (M-290)", "companion": "action=reasoning_format: bloque Pensamientos con secretos redactados", "mode": "format"},
+			{"chase": "encargos Chase<->Gemini", "companion": "workflow_chase_encargos (existente)", "mode": "wire"},
+			{"chase": "manos externas seguras", "companion": "workflow_external_hands (existente)", "mode": "read"},
+		},
+		"never": []string{
+			"secretos, claves o tokens (ni pedirlos ni repetirlos)",
+			"shell, consola, escritorio o celular",
+			"escritura, borrado, pagos, publicacion o envios sin confirmacion del dueno",
+			"datos personales o de campo en cadena publica: solo huellas con sal",
+			"depender de GemBridge: Chase sigue completo sin el; esto es mano externa opcional",
+		},
+		"truth": "Chase si usa IA, extremadamente eficientemente: herramientas locales a 0 tokens primero, modelo solo donde aporta lenguaje.",
+	}
+}
+
+var dependencyHints = []string{"luego", "despues", "después", "con eso", "con el resultado", "a partir de", "una vez", "cuando termine", "depende", "basado en lo anterior"}
+var consequentialHints = []string{"borra", "elimina", "envia", "envía", "paga", "publica", "radica", "firma", "compra", "transfiere"}
+var roles = []string{"investigacion", "estrategia", "ejecucion", "oposicion", "optimizacion", "control de calidad"}
+
+// SwarmPlan decomposes tasks into a parallel/serial plan with roles.
+// Max 12 subtasks per batch; consequential tasks are held for owner
+// confirmation and never scheduled inside the swarm.
+func SwarmPlan(tasks []string, ramGB float64) (map[string]any, error) {
+	clean := cleanTasks(tasks)
+	if len(clean) == 0 {
+		return nil, fmt.Errorf("tasks is required (list of subtasks)")
+	}
+	workers := 4
+	if ramGB >= 8 {
+		workers = 8
+	} else if ramGB > 0 && ramGB < 2 {
+		workers = 2
+	}
+	var batches []map[string]any
+	held := []string{}
+	for start := 0; start < len(clean); start += 12 {
+		end := start + 12
+		if end > len(clean) {
+			end = len(clean)
+		}
+		var subs []map[string]any
+		serial := false
+		for i, t := range clean[start:end] {
+			low := strings.ToLower(t)
+			dep := containsAny(low, dependencyHints)
+			if dep {
+				serial = true
+			}
+			cons := containsAny(low, consequentialHints)
+			if cons {
+				held = append(held, t)
+			}
+			subs = append(subs, map[string]any{
+				"n": start + i + 1, "task": t, "role": roles[(start+i)%len(roles)],
+				"depends_on_previous": dep, "consequential_held": cons,
+			})
+		}
+		mode := "paralelo"
+		if serial {
+			mode = "serie (dependencias detectadas)"
+		}
+		batches = append(batches, map[string]any{"batch": start/12 + 1, "mode": mode, "subtasks": subs})
+	}
+	return map[string]any{
+		"announce":           fmt.Sprintf("🐝 Despliego automáticamente %d subagentes en paralelo", min(len(clean), workers)),
+		"workers":            workers,
+		"max_per_batch":      12,
+		"batches":            batches,
+		"held_for_owner":     held,
+		"budget_rule":        "presupuesto diario comprobado por adelantado antes de gastar; el techo real es el presupuesto, no un cupo fijo",
+		"producer_not_judge": "quien produce no se aprueba: control de calidad y oposicion son roles distintos",
+	}, nil
+}
+
+// FilitaPlan orders an avalanche FIFO in batches of 12 with the
+// person-like acknowledgement and the fast-local shortcut declared.
+func FilitaPlan(tasks []string, current string) (map[string]any, error) {
+	clean := cleanTasks(tasks)
+	if len(clean) == 0 {
+		return nil, fmt.Errorf("tasks is required (list of requests in arrival order)")
+	}
+	if len(clean) > 20 {
+		return map[string]any{
+			"accepted": false,
+			"reason":   fmt.Sprintf("filita llena: %d pedidos, tope 20 encoladas; nada se pierde, espera a que avance", len(clean)),
+			"queued":   clean[:20], "overflow": clean[20:],
+		}, nil
+	}
+	var queue []map[string]any
+	for i, t := range clean {
+		queue = append(queue, map[string]any{"puesto": i + 1, "task": t, "batch": i/12 + 1})
+	}
+	ack := "🐶 Ando terminando esta misión; una vez terminada sigo con lo que me pides: quedó en la filita, no se pierde y no te bloqueo."
+	if strings.TrimSpace(current) != "" {
+		ack = fmt.Sprintf("🐶 Ando terminando esta misión: «%s». Una vez terminada sigo con lo que me pides: quedó en la filita en el puesto 1, no se pierde y no te bloqueo.", current)
+	}
+	return map[string]any{
+		"accepted": true, "ack": ack, "current": current, "queue": queue,
+		"rule":          "una mision a la vez sin activarse como loco; el Swarm paraleliza dentro de cada mision; al terminar cada una se avisa cual sigue",
+		"fast_shortcut": "lo rapido y local (cuenta, conversion, hash, hora, fecha, estado) se resuelve de una a 0 tokens sin parar el proceso; comandos /... encolan y corren enteros",
+		"commands":      []string{"filita", "¿qué estás haciendo?", "cancela la filita"},
+	}, nil
+}
+
+// LocalModelAdvice mirrors Chase's tested-by-RAM recommendation.
+// Chase downloads the model and its own engine; no Ollama required.
+func LocalModelAdvice(ramGB float64) (map[string]any, error) {
+	if ramGB <= 0 {
+		return nil, fmt.Errorf("ram_gb must be > 0")
+	}
+	base := map[string]any{
+		"ram_gb": ramGB, "engine": "motor propio de Chase (llama.cpp fijado, MIT, verificado por SHA-256); sin Ollama ni programas externos",
+		"how": "en Chase: «modelo local» y luego «descárgalo», igual en terminal, Telegram, desktop y WhatsApp",
+	}
+	switch {
+	case ramGB < 2:
+		base["recommended"] = "ninguno local: API o determinista (menos de 2 GB)"
+	case ramGB < 4:
+		base["recommended"] = "Qwen2.5 0.5B"
+		base["license"] = "Apache-2.0"
+		base["spanish_test"] = "4/5"
+		base["download_mb"] = 491
+	default:
+		base["recommended"] = "Qwen2.5 1.5B (el equilibrio)"
+		base["license"] = "Apache-2.0"
+		base["spanish_test"] = "4/5"
+		base["download_mb"] = 1117
+	}
+	base["retired"] = "Qwen2.5 3B retirado: licencia solo investigacion, sin uso comercial"
+	return base, nil
+}
+
+// Auxiliaries is the 11-class auxiliary map: local deterministic first,
+// main model second, auxiliaries last; local where the own engine runs.
+func Auxiliaries() map[string]any {
+	classes := []map[string]any{
+		{"class": "text", "does": "resumir, extraer, clasificar texto", "local": true},
+		{"class": "decisions", "does": "clasificar y decidir rutas simples", "local": true},
+		{"class": "embeddings", "does": "vectores para memoria semantica", "local": true},
+		{"class": "rerank", "does": "reordenar candidatos de busqueda", "local": true, "note": "BM25 local + reorden del auxiliar de decisiones"},
+		{"class": "image", "does": "ver imagenes (vision)", "local": false, "note": "nunca heredar un modelo solo-texto: no se finge ver"},
+		{"class": "image_generation", "does": "generar/editar imagenes y portadas", "local": false},
+		{"class": "video_generation", "does": "generar video", "local": false, "note": "fuera del paquete por defecto por costo por segundo"},
+		{"class": "speech", "does": "texto a voz", "local": false},
+		{"class": "transcription", "does": "audio a texto", "local": false},
+		{"class": "audio_decision", "does": "decidir sobre audio", "local": false},
+		{"class": "video", "does": "entender video", "local": false},
+	}
+	return map[string]any{
+		"definition": "un auxiliar es un especialista en una sola clase de trabajo que Chase llama solo cuando ese trabajo aparece y lo local no alcanza",
+		"layers":     []string{"1 herramientas locales deterministas (0 tokens)", "2 modelo principal", "3 auxiliares al final"},
+		"classes":    classes,
+		"rule":       "lo local primero; API solo si lo local no alcanza; sin configurar degrada limpio a local",
+	}
+}
+
+// PanelLLM is the decision guide over the monthly LLM panel without
+// freezing prices: Chase reads the live catalog before spending.
+func PanelLLM() map[string]any {
+	return map[string]any{
+		"panel": "iglm/chase docs/panel-llm-mensual.md (774 modelos, actualizacion automatica dia 1 de cada mes)",
+		"decide": []map[string]any{
+			{"work": "diario", "pick": "openrouter/auto o modelo local segun RAM"},
+			{"work": "codigo fuerte", "pick": "routers de codigo (auto-code / pareto-code)"},
+			{"work": "sin plata", "pick": "modelos :free por clase (modo declarado, nunca defecto silencioso)"},
+			{"work": "sin afan", "pick": "modelos :batch a mitad de precio (libros, indices, traducciones)"},
+			{"work": "resumir/extraer/clasificar", "pick": "especialistas de contexto largo baratos"},
+			{"work": "investigar con citas", "pick": "modelos con busqueda web y citas"},
+			{"work": "memoria", "pick": "embeddings + rerank, locales primero"},
+			{"work": "sin internet", "pick": "modelo local con motor propio de Chase"},
+		},
+		"treasures": []string{"routers", "gratis por clase", "batch mitad de precio", "cache de prompt", "pesos abiertos descargables", "variantes privadas :tee"},
+		"honest":    "estar en el panel no prueba calidad en espanol modelo por modelo; precios cambian y se leen en vivo antes de gastar",
+	}
+}
+
+var secretPatterns = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)(api[_-]?key|token|secret|password|clave)\s*[:=]\s*\S+`),
+	regexp.MustCompile(`sk-[A-Za-z0-9_-]{8,}`),
+	regexp.MustCompile(`(?i)bearer\s+\S+`),
+}
+
+// ReasoningFormat wraps visible thoughts with secrets redacted.
+func ReasoningFormat(thoughts string) (map[string]any, error) {
+	t := strings.TrimSpace(thoughts)
+	if t == "" {
+		return nil, fmt.Errorf("thoughts is required")
+	}
+	redacted := t
+	for _, re := range secretPatterns {
+		redacted = re.ReplaceAllString(redacted, "[redactado]")
+	}
+	return map[string]any{
+		"block": "🧠 Pensamientos\n" + redacted,
+		"rule":  "encendido por defecto; apagable diciendo «oculta tu razonamiento»; secretos redactados y fuera del hilo",
+	}, nil
+}
+
+// ChainlogVerify verifies a hash-chained JSONL ledger: each line is a
+// JSON object with "prev" and "hash" where hash = sha256(prev + body)
+// and body is the line without the hash field, keys sorted. It detects
+// edits, deletions and reordering. Only digests travel; never content
+// beyond what the caller already holds.
+func ChainlogVerify(lines []string) (map[string]any, error) {
+	clean := cleanTasks(lines)
+	if len(clean) == 0 {
+		return nil, fmt.Errorf("lines is required (JSONL chain entries)")
+	}
+	prev := ""
+	var leaves []string
+	for i, line := range clean {
+		var obj map[string]any
+		if err := json.Unmarshal([]byte(line), &obj); err != nil {
+			return map[string]any{"ok": false, "at": i + 1, "reason": "JSON invalido"}, nil
+		}
+		hash, _ := obj["hash"].(string)
+		p, _ := obj["prev"].(string)
+		if hash == "" {
+			return map[string]any{"ok": false, "at": i + 1, "reason": "falta hash"}, nil
+		}
+		if p != prev {
+			return map[string]any{"ok": false, "at": i + 1, "reason": "prev no enlaza con la entrada anterior (borrado o reordenado)"}, nil
+		}
+		delete(obj, "hash")
+		body, err := canonicalJSON(obj)
+		if err != nil {
+			return nil, err
+		}
+		sum := sha256.Sum256([]byte(prev + body))
+		if hex.EncodeToString(sum[:]) != hash {
+			return map[string]any{"ok": false, "at": i + 1, "reason": "hash no coincide (entrada editada)"}, nil
+		}
+		leaves = append(leaves, hash)
+		prev = hash
+	}
+	return map[string]any{
+		"ok": true, "entries": len(clean), "head": prev,
+		"merkle_root": merkleRoot(leaves),
+		"note":        "solo viajan huellas; anclaje OpenTimestamps en Bitcoin es opt-in y gratis, nunca contenido ni datos personales",
+	}, nil
+}
+
+// ChainHash computes the hash for a new entry body (helper for tests
+// and for producers that want the companion to check their math).
+func ChainHash(prev string, body map[string]any) (string, error) {
+	b, err := canonicalJSON(body)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256([]byte(prev + b))
+	return hex.EncodeToString(sum[:]), nil
+}
+
+func merkleRoot(leaves []string) string {
+	if len(leaves) == 0 {
+		return ""
+	}
+	level := append([]string{}, leaves...)
+	for len(level) > 1 {
+		var next []string
+		for i := 0; i < len(level); i += 2 {
+			right := level[i]
+			if i+1 < len(level) {
+				right = level[i+1]
+			}
+			sum := sha256.Sum256([]byte(level[i] + right))
+			next = append(next, hex.EncodeToString(sum[:]))
+		}
+		level = next
+	}
+	return level[0]
+}
+
+func canonicalJSON(obj map[string]any) (string, error) {
+	keys := make([]string, 0, len(obj))
+	for k := range obj {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var sb strings.Builder
+	sb.WriteString("{")
+	for i, k := range keys {
+		if i > 0 {
+			sb.WriteString(",")
+		}
+		kb, _ := json.Marshal(k)
+		vb, err := json.Marshal(obj[k])
+		if err != nil {
+			return "", err
+		}
+		sb.Write(kb)
+		sb.WriteString(":")
+		sb.Write(vb)
+	}
+	sb.WriteString("}")
+	return sb.String(), nil
+}
+
+func cleanTasks(tasks []string) []string {
+	var out []string
+	for _, t := range tasks {
+		if s := strings.TrimSpace(t); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func containsAny(s string, hints []string) bool {
+	for _, h := range hints {
+		if strings.Contains(s, h) {
+			return true
+		}
+	}
+	return false
+}
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}

@@ -4,7 +4,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square" alt="License: MIT"></a>
   <a href="https://github.com/iglm/gembridge-companion-go/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/iglm/gembridge-companion-go/ci.yml?style=flat-square&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/Go-1.22-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.22">
-  <img src="https://img.shields.io/badge/estado-v0.9.1--gembridge--v0.12.0-green?style=flat-square" alt="Estado: experimental">
+  <img src="https://img.shields.io/badge/estado-v0.12.0--gembridge--v0.12.2-green?style=flat-square" alt="Estado: experimental">
 </p>
 
 <p align="center"><strong>Español</strong> · <a href="https://lucasmateo.cloud">lucasmateo.cloud</a> · <a href="https://github.com/iglm">Perfil de Lucas Mateo Tabares Franco</a></p>
@@ -13,7 +13,7 @@
 
 Companion en **Go** para GemBridge, de **Lucas Mateo Tabares Franco**.
 Proyecto independiente y público con **paridad completa** frente al companion
-Python (`iglm/gembridge-companion` v0.5.1): **50 herramientas MCP
+Python (`iglm/gembridge-companion` v0.5.1): **51 herramientas MCP
 `workflow_*`**, cola de misiones con compuerta de evidencia, delegación
 zero-wait, cuotas, contexto, checkpoints y ops, en un binario único y solo
 biblioteca estándar. Se actualiza a la par con la rama original de GemBridge
@@ -39,7 +39,15 @@ flowchart LR
     C --> H[Cuotas fail-closed]
 ```
 
-## Qué incluye hoy (v0.9.1, compatible con GemBridge v0.12.0)
+## Qué incluye hoy (v0.12.0, compatible con GemBridge v0.12.2)
+
+v0.12.0 (2026-12-16): super actualización de paridad con Chase —
+`workflow_chase_parity` planifica y verifica en solo lectura: swarm y
+subagentes con roles, filita tipo persona, modelo local por RAM sin
+Ollama, mapa de auxiliares, verificación chainlog/Merkle, panel LLM
+mensual y pensamientos visibles con secretos redactados. Detalle:
+[docs/paridad-chase.md](docs/paridad-chase.md) /
+[EN](docs/paridad-chase.en.md).
 
 v0.10.0 (2026-12-15): mano externa segura de solo lectura `workflow_external_hands` — inspección de archivos del workspace, diagnóstico de red y lectura web acotada, anti-SSRF, sin shell/cookies/credenciales y sin tocar OAuth/emparejamientos. Detalle: [docs/manos-externas-seguras.md](docs/manos-externas-seguras.md) / [EN](docs/manos-externas-seguras.en.md). v0.9.1 (2026-12-13): las 48 herramientas declaran las cuatro anotaciones MCP (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) como booleanos explícitos según su comportamiento real, requisito de directorios MCP como M8ven; listo para el próximo despliegue, producción sigue en v0.9.0 hasta redesplegar verificado. v0.9.0 (2026-12-13, ver
 [docs/rotacion-respaldos-presupuesto-v090-2026-12-13.md](docs/rotacion-respaldos-presupuesto-v090-2026-12-13.md)):
@@ -114,7 +122,7 @@ huérfanos, y `route-check` que distingue ruta sana de servicio en 5xx.
 
 | Paquete | Qué resuelve |
 |---|---|
-| `internal/server` | Servidor MCP JSON-RPC 2.0 por stdio: 50 herramientas `workflow_*`, modos read/write/mixed, compuerta de evidencia, delegación |
+| `internal/server` | Servidor MCP JSON-RPC 2.0 por stdio: 51 herramientas `workflow_*`, modos read/write/mixed, compuerta de evidencia, delegación |
 | `internal/missionqueue` | Cola de tandas con máquina de estados, persistencia JSON schema v2, revisión, lock portable, reapertura enlazada |
 | `internal/companion` | Cola S/M/L con lease, heartbeat, bloqueos `B-*` y verificador distinto del productor |
 | `internal/contexttools` | Selector de contexto, perfil CSV, checkpoints diff/rollback, resume de sesión + CLI |
@@ -186,40 +194,6 @@ proof, zero-wait delegation, quota
 accounting, context tools and ops patterns. Standard library only, single
 binary. GemBridge itself is by mingzi206-gh (MIT); this companion tracks
 the original branch and never touches production without explicit orders.
-
-<!-- donaciones-lucas-mateo -->
-## Apoya este proyecto
-
-Este proyecto es gratuito y de código abierto bajo su licencia, y seguirá siéndolo. Si te resulta útil y quieres apoyar el trabajo de Lucas Mateo Tabares Franco, puedes hacer una donación voluntaria. Donar no es requisito para usarlo, no compra funciones ni soporte, y no cambia la licencia.
-
-- **Binance Pay ID (UID de Binance):** `73300140`
-
-<details>
-<summary>Donación con criptomonedas</summary>
-
-- **USDT (red BEP20 / BNB Smart Chain):** `0x21a82b85832c9bd69f09481ade36322aff25d125`
-- **BTC (red Bitcoin):** `16QGQmpUQBnkSLtwcQQk8oYvLP9Er6EJQT`
-- **TRX (red Tron / TRC20; depósito mínimo >0,99 TRX):** `TT3zts896npdPcZgv8wTtJRQV7TJzSxaxv`
-
-Usa únicamente la red indicada para cada activo; enviar por otra red puede causar la pérdida de los fondos.
-</details>
-
-<!-- donaciones-lucas-mateo -->
-## Support this project
-
-This project is free and open source under its license, and it will stay that way. If you find it useful and want to support the work of Lucas Mateo Tabares Franco, you may make a voluntary donation. Donating is not required to use it, does not buy features or support, and does not change the license.
-
-- **Binance Pay ID (Binance UID):** `73300140`
-
-<details>
-<summary>Cryptocurrency donation</summary>
-
-- **USDT (BEP20 / BNB Smart Chain network):** `0x21a82b85832c9bd69f09481ade36322aff25d125`
-- **BTC (Bitcoin network):** `16QGQmpUQBnkSLtwcQQk8oYvLP9Er6EJQT`
-- **TRX (Tron / TRC20 network; minimum deposit >0.99 TRX):** `TT3zts896npdPcZgv8wTtJRQV7TJzSxaxv`
-
-Use only the network shown for each asset; sending on another network may cause loss of funds.
-</details>
 
 ## Licencia
 

@@ -1,5 +1,5 @@
 // Command gembridge-companion-go is the Go companion for GemBridge:
-// a standalone stdio MCP server (48 workflow_* tools) ported from the
+// a standalone stdio MCP server (51 workflow_* tools) ported from the
 // Python companion, plus the original synthetic demo. It never touches
 // the production GemBridge service unless an operator points it at a
 // state directory of their own choosing.

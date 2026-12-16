@@ -1,6 +1,6 @@
 // Package server is the Go port of the Python companion's server.py:
 // a newline-delimited JSON-RPC 2.0 MCP server over stdio exposing the
-// 50 workflow_* tools, access modes and mixed-access validation.
+// 51 workflow_* tools, access modes and mixed-access validation.
 package server
 
 import (
@@ -14,7 +14,7 @@ import (
 	"github.com/iglm/gembridge-companion-go/internal/p1tools"
 )
 
-const Version = "0.11.1"
+const Version = "0.12.0"
 
 type Tool struct {
 	Name        string         `json:"name"`
@@ -56,6 +56,19 @@ func init() {
 			"limit":        map[string]any{"type": "integer"},
 		}, "required": []string{"action"}, "additionalProperties": false},
 		Access: "mixed",
+	})
+	Tools = append(Tools, Tool{
+		Name:        "workflow_chase_parity",
+		Description: "Chase parity super-update (read-only planning/verification, no shell/network/secrets/writes): capabilities map, swarm_plan (parallel subagents with roles, dependency detection, consequential tasks held for owner), filita_plan (person-like FIFO queue in batches of 12), local_model (tested-by-RAM advice, own engine, no Ollama), auxiliaries (11-class map, local first), chainlog_verify (hash-chain JSONL + Merkle root), panel_llm (monthly panel decision guide), reasoning_format (visible thoughts, secrets redacted). Execution stays in Chase; the companion plans and verifies. Chase is complete without GemBridge: this is an optional external hand.",
+		InputSchema: map[string]any{"type": "object", "properties": map[string]any{
+			"action":   map[string]any{"type": "string", "enum": []string{"capabilities", "swarm_plan", "filita_plan", "local_model", "auxiliaries", "chainlog_verify", "panel_llm", "reasoning_format"}},
+			"tasks":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Subtasks/requests for swarm_plan or filita_plan, in arrival order"},
+			"current":  map[string]any{"type": "string", "description": "Mission currently running, for filita_plan acknowledgement"},
+			"ram_gb":   map[string]any{"type": "number", "description": "Device RAM in GB for local_model / swarm worker sizing"},
+			"lines":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Hash-chained JSONL entries for chainlog_verify"},
+			"thoughts": map[string]any{"type": "string", "description": "Visible reasoning text for reasoning_format (secrets are redacted)"},
+		}, "required": []string{"action"}, "additionalProperties": false},
+		Access: "read",
 	})
 	toolByName = map[string]Tool{}
 	for _, t := range Tools {
