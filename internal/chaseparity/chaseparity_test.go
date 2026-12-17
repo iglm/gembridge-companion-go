@@ -159,7 +159,45 @@ func TestParityV013Maps(t *testing.T) {
 		t.Fatal("freedom cap")
 	}
 	caps := Capabilities()
-	if caps["chase_version"] != "0.22.3" || caps["gembridge_version"] != "0.12.3" {
+	if caps["chase_version"] != "0.37.0" || caps["chase_commit"] != "5364cf09923323513607212e1b3331ac2e6c2a8a" || caps["companion_version"] != "0.14.0" || caps["gembridge_version"] != "0.12.3" {
 		t.Fatalf("%v", caps)
+	}
+}
+
+func TestTanda2Parity037(t *testing.T) {
+	out, err := Tanda2("finca", "uno\ndos", "uno\ntres", "#000000", "#ffffff", 100, 2, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out["chase_version"] != "0.37.0" || out["perfil"] != "finca" {
+		t.Fatalf("%v", out)
+	}
+	if out["chase_commit"] != "5364cf09923323513607212e1b3331ac2e6c2a8a" {
+		t.Fatalf("commit=%v", out["chase_commit"])
+	}
+	fert := out["fertilizante"].(map[string]any)
+	if fert["total_kg"] != 200.0 {
+		t.Fatalf("fert=%v", fert)
+	}
+	con := out["contraste"].(map[string]any)
+	if ratio := con["ratio"].(float64); ratio < 20.9 || ratio > 21.1 || con["pasa_aa_texto_normal"] != true {
+		t.Fatalf("contraste=%v", con)
+	}
+	modo := out["modo"].(map[string]any)
+	if modo["nombre"] != "ligero" || modo["contexto_tokens"] != 8000 {
+		t.Fatalf("modo=%v", modo)
+	}
+	diff := out["diff"].([]string)
+	if len(diff) != 3 || diff[0] != " uno" || diff[1] != "-dos" || diff[2] != "+tres" {
+		t.Fatalf("diff=%v", diff)
+	}
+	if _, err := Tanda2("secreto", "", "", "", "", 0, 0, 8); err == nil {
+		t.Fatal("perfil invalido debio fallar")
+	}
+	if _, err := Tanda2("", "", "", "#000", "#ffffff", 0, 0, 8); err == nil {
+		t.Fatal("color invalido debio fallar")
+	}
+	if _, err := Tanda2("", "", "", "", "", 100, 0, 8); err == nil {
+		t.Fatal("area invalida debio fallar")
 	}
 }

@@ -1252,6 +1252,10 @@ func (c *Companion) hChaseParity(args map[string]any) (map[string]any, error) {
 		return chaseparity.NeverReturn(), nil
 	case "freedom":
 		return chaseparity.Freedom(), nil
+	case "tanda2":
+		kg, _ := args["kg_por_ha"].(float64)
+		ha, _ := args["hectareas"].(float64)
+		return chaseparity.Tanda2(strVal(args["profile"]), strVal(args["antes"]), strVal(args["despues"]), strVal(args["color_a"]), strVal(args["color_b"]), kg, ha, ram)
 	}
-	return nil, fmt.Errorf("action must be capabilities, swarm_plan, filita_plan, local_model, auxiliaries, chainlog_verify, panel_llm, reasoning_format, local_tools_60, smart_queue, offline_plan, biz_trading, bacteriano, never_return or freedom")
+	return nil, fmt.Errorf("action must be capabilities, swarm_plan, filita_plan, local_model, auxiliaries, chainlog_verify, panel_llm, reasoning_format, local_tools_60, smart_queue, offline_plan, biz_trading, bacteriano, never_return, freedom or tanda2")
 }

@@ -1,4 +1,4 @@
-# Chase parity super-update (v0.13.0, Chase v0.22.3, GemBridge v0.12.3)
+# Chase parity super-update (v0.14.0, Chase v0.37.0 tanda 2, GemBridge v0.12.3)
 
 The companion now matches Chase as a complement: it **plans and
 verifies**; execution lives in Chase. Everything is deterministic and
@@ -44,3 +44,20 @@ batches with a role per subtask and anything held for the owner.
 ## v0.13.0 — Chase v0.22.3 / GemBridge v0.12.3 parity
 
 New actions: `local_tools_60` (M-304, 60 tools in 12 families), `smart_queue` (M-311), `offline_plan` (M-315), `biz_trading` (M-316, paper trading only), `bacteriano` (M-258), `never_return` (M-317/M-318/M-319: gold, document and image without handing work back) and `freedom` (M-320: frequent/open/deep profiles with a hard daily cap). Still read-only planning and verification; execution stays in Chase.
+
+## v0.14.0 — Chase v0.37.0 tanda 2 parity
+
+Chase 0.37.0 (commit `5364cf09923323513607212e1b3331ac2e6c2a8a`) wired tanda 2 into
+the binary and desktop: `desktopbackend`/`nucleo` cores, a
+deterministic zero-token router and token-guarded local desktop
+routes, Linux-only at this stage. The companion mirrors it
+read-only with `workflow_chase_parity action=tanda2`: isolated
+profile (personal/finca/trabajo), line diff (500-line cap per
+text), fertilizer mini-app (kg/ha × ha), WCAG contrast (AA
+normal text ≥ 4.5) and light mode by RAM (≤4 GB: 8000 context,
+concurrency 1, no animations/thumbnails/preload), plus the local
+desktop routes map (notes, preview, memory, project, profile).
+`capabilities` declares `chase_version` 0.37.0 and the exact
+`chase_commit`. Honest, like Chase: real hardware/engine,
+Android keystore and signing stay blocked or cancelled; the
+companion never fakes them and executes nothing.

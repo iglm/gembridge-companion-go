@@ -12,8 +12,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -22,9 +24,11 @@ import (
 func Capabilities() map[string]any {
 	return map[string]any{
 		"contract": "chase-gembridge-v1",
-		"chase_version": "0.22.3",
+		"chase_version": "0.37.0",
+		"chase_commit": "5364cf09923323513607212e1b3331ac2e6c2a8a",
+		"chase_tanda": "tanda 2 cableada (desktopbackend/nucleo, solo Linux en esta etapa)",
 		"gembridge_version": "0.12.3",
-		"companion_version": "0.13.0",
+		"companion_version": "0.14.0",
 		"parity": []map[string]any{
 			{"chase": "herramientas en paralelo + subagentes + Swarm (M-296/M-299)", "companion": "workflow_chase_parity action=swarm_plan: descompone, detecta dependencias, asigna roles y tandas", "mode": "plan"},
 			{"chase": "filita tipo persona (M-300)", "companion": "action=filita_plan: FIFO por tandas de 12, acuse y atajo rapido local", "mode": "plan"},
@@ -40,6 +44,7 @@ func Capabilities() map[string]any {
 			{"chase": "diseno bacteriano espora/CRISPR/plasmidos/quimiotaxis (M-258)", "companion": "action=bacteriano: mapa de los 4 flujos cableados y sus guardias", "mode": "advice"},
 			{"chase": "nunca devolver la tarea: oro, documento e imagen (M-317/M-318/M-319)", "companion": "action=never_return: regla y regresiones de los casos exactos de Lucas", "mode": "verify"},
 			{"chase": "mas libertad IA con presupuesto duro (M-320, v0.22.3)", "companion": "action=freedom: perfiles frecuente/abierto/profundo, encadenar herramientas, confirmar solo lo consecuente", "mode": "advice"},
+			{"chase": "tanda 2 cableada v0.37.0: perfiles aislados, diff, mini-app fertilizante, contraste WCAG, modo ligero, desktop local con token", "companion": "action=tanda2: espejo determinista de solo lectura (perfil/diff/fertilizante/contraste/modo) + mapa desktop local", "mode": "verify"},
 			{"chase": "encargos Chase<->Gemini", "companion": "workflow_chase_encargos (existente)", "mode": "wire"},
 			{"chase": "manos externas seguras", "companion": "workflow_external_hands (existente)", "mode": "read"},
 		},
@@ -452,4 +457,165 @@ func Freedom() map[string]any {
 		"behavior": []string{"buscar solo y responder citado", "encadenar herramientas en un turno",
 			"local primero, auxiliar solo cuando lo local no alcanza", "confirmar solo lo consecuente",
 			"si la busqueda falla, respaldo limpio sin devolver trabajo"}}
+}
+
+// Tanda2 mirrors Chase 0.37.0 tanda 2 (commit
+// 5364cf09923323513607212e1b3331ac2e6c2a8a) as read-only planning and
+// verification: isolated profiles (personal/finca/trabajo), line diff,
+// fertilizer mini-app, WCAG contrast and light mode by RAM, plus the
+// local desktop routes map. Deterministic, zero tokens, no shell, no
+// network, no secrets, no writes; execution stays in Chase. Honest
+// limits from Chase itself: real hardware/engine, Android keystore and
+// signing stay blocked or cancelled and are never faked here.
+func Tanda2(profile, before, after, colorA, colorB string, kgPerHa, hectares, ramGB float64) (map[string]any, error) {
+	profile = strings.ToLower(strings.TrimSpace(profile))
+	if profile == "" {
+		profile = "personal"
+	}
+	switch profile {
+	case "personal", "finca", "trabajo":
+	default:
+		return nil, fmt.Errorf("perfil inexistente: %s (personal, finca o trabajo)", profile)
+	}
+	if ramGB == 0 {
+		ramGB = 4
+	}
+	if ramGB < 0 {
+		return nil, fmt.Errorf("ram_gb must be > 0")
+	}
+	mode := map[string]any{"nombre": "normal", "contexto_tokens": 64000, "concurrencia": 4,
+		"animaciones": true, "miniaturas": true, "precarga_modelos": true}
+	if ramGB <= 4 {
+		mode = map[string]any{"nombre": "ligero", "contexto_tokens": 8000, "concurrencia": 1,
+			"animaciones": false, "miniaturas": false, "precarga_modelos": false}
+	}
+	out := map[string]any{
+		"chase_version": "0.37.0",
+		"chase_commit":  "5364cf09923323513607212e1b3331ac2e6c2a8a",
+		"tanda":         "tanda 2 cableada al binario y desktop (desktopbackend/nucleo), solo Linux en esta etapa",
+		"perfil":        profile,
+		"perfiles":      []string{"personal", "finca", "trabajo"},
+		"aislamiento":   "los datos de cada perfil quedan aislados de los demas perfiles",
+		"modo":          mode,
+		"ram_gb":        ramGB,
+		"desktop_local": []string{"notas", "preview", "memoria", "proyecto", "perfil"},
+		"desktop_regla": "rutas desktop locales con token; el companion solo mapea, no sirve ni escribe",
+		"honesto":       "hardware/motor real, keystore Android y firma siguen bloqueados o cancelados en Chase; no se fingen",
+		"tokens":        0,
+	}
+	if before != "" || after != "" {
+		diff, err := diffLines(before, after)
+		if err != nil {
+			return nil, err
+		}
+		out["diff"] = diff
+	}
+	if kgPerHa != 0 || hectares != 0 {
+		if kgPerHa < 0 || hectares <= 0 {
+			return nil, fmt.Errorf("dosis o area invalida")
+		}
+		out["fertilizante"] = map[string]any{
+			"kg_por_ha": kgPerHa, "hectareas": hectares, "total_kg": kgPerHa * hectares}
+	}
+	if (colorA == "") != (colorB == "") {
+		return nil, fmt.Errorf("contraste exige color_a y color_b (#RRGGBB)")
+	}
+	if colorA != "" {
+		ratio, err := contrastWCAG(colorA, colorB)
+		if err != nil {
+			return nil, err
+		}
+		out["contraste"] = map[string]any{
+			"color_a": colorA, "color_b": colorB, "ratio": ratio,
+			"pasa_aa_texto_normal": ratio >= 4.5, "minimo_aa": 4.5}
+	}
+	return out, nil
+}
+
+func diffLines(before, after string) ([]string, error) {
+	split := func(s string) []string {
+		s = strings.ReplaceAll(s, "\r\n", "\n")
+		if s == "" {
+			return nil
+		}
+		return strings.Split(strings.TrimSuffix(s, "\n"), "\n")
+	}
+	a, b := split(before), split(after)
+	if len(a) > 500 || len(b) > 500 {
+		return nil, fmt.Errorf("diff acotado a 500 lineas por texto")
+	}
+	lcs := make([][]int, len(a)+1)
+	for i := range lcs {
+		lcs[i] = make([]int, len(b)+1)
+	}
+	for i := len(a) - 1; i >= 0; i-- {
+		for j := len(b) - 1; j >= 0; j-- {
+			if a[i] == b[j] {
+				lcs[i][j] = lcs[i+1][j+1] + 1
+			} else if lcs[i+1][j] >= lcs[i][j+1] {
+				lcs[i][j] = lcs[i+1][j]
+			} else {
+				lcs[i][j] = lcs[i][j+1]
+			}
+		}
+	}
+	var out []string
+	i, j := 0, 0
+	for i < len(a) && j < len(b) {
+		switch {
+		case a[i] == b[j]:
+			out = append(out, " "+a[i])
+			i++
+			j++
+		case lcs[i+1][j] >= lcs[i][j+1]:
+			out = append(out, "-"+a[i])
+			i++
+		default:
+			out = append(out, "+"+b[j])
+			j++
+		}
+	}
+	for ; i < len(a); i++ {
+		out = append(out, "-"+a[i])
+	}
+	for ; j < len(b); j++ {
+		out = append(out, "+"+b[j])
+	}
+	return out, nil
+}
+
+func contrastWCAG(hexA, hexB string) (float64, error) {
+	la, err := luminance(hexA)
+	if err != nil {
+		return 0, err
+	}
+	lb, err := luminance(hexB)
+	if err != nil {
+		return 0, err
+	}
+	if la < lb {
+		la, lb = lb, la
+	}
+	return (la + 0.05) / (lb + 0.05), nil
+}
+
+func luminance(h string) (float64, error) {
+	h = strings.TrimPrefix(strings.TrimSpace(h), "#")
+	if len(h) != 6 {
+		return 0, fmt.Errorf("color no es #RRGGBB: %s", h)
+	}
+	var rgb [3]float64
+	for i := 0; i < 3; i++ {
+		v, err := strconv.ParseUint(h[i*2:i*2+2], 16, 8)
+		if err != nil {
+			return 0, fmt.Errorf("color no es #RRGGBB: %s", h)
+		}
+		c := float64(v) / 255
+		if c <= 0.03928 {
+			rgb[i] = c / 12.92
+		} else {
+			rgb[i] = math.Pow((c+0.055)/1.055, 2.4)
+		}
+	}
+	return 0.2126*rgb[0] + 0.7152*rgb[1] + 0.0722*rgb[2], nil
 }

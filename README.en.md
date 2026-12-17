@@ -6,7 +6,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square" alt="License: MIT"></a>
   <a href="https://github.com/iglm/gembridge-companion-go/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/iglm/gembridge-companion-go/ci.yml?style=flat-square&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/Go-1.22-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.22">
-  <img src="https://img.shields.io/badge/estado-v0.13.0--gembridge--v0.12.3-green?style=flat-square" alt="Estado: experimental">
+  <img src="https://img.shields.io/badge/estado-v0.14.0--gembridge--v0.12.3-green?style=flat-square" alt="Estado: experimental">
 </p>
 
 <p align="center"><strong>English</strong> · <a href="https://lucasmateo.cloud">lucasmateo.cloud</a> · <a href="https://github.com/iglm">Profile of Lucas Mateo Tabares Franco</a></p>
@@ -30,7 +30,17 @@ flowchart LR
     C --> H[Fail-closed quotas]
 ```
 
-## What's included today (v0.13.0, compatible with GemBridge v0.12.3 and Chase v0.22.3)
+## What's included today (v0.14.0, compatible with GemBridge v0.12.3 and Chase v0.37.0 tanda 2)
+
+v0.14.0 (2026-12-17): parity with Chase v0.37.0 tanda 2 wired in
+(commit `5364cf09923323513607212e1b3331ac2e6c2a8a`) — new read-only
+`workflow_chase_parity action=tanda2`: isolated
+personal/finca/trabajo profiles, line diff, fertilizer
+mini-app, WCAG contrast, light mode by RAM and the
+token-guarded local desktop routes map; `capabilities` declares
+Chase's exact version and commit. Detail:
+[docs/paridad-chase.md](docs/paridad-chase.md) /
+[EN](docs/paridad-chase.en.md).
 
 v0.12.0 (2026-12-16): super parity update with Chase — `workflow_chase_parity` plans and verifies read-only: swarm and subagents with roles, person-like little queue, local model by RAM without Ollama, auxiliary map, chainlog/Merkle verification, monthly LLM panel and visible thoughts with secrets redacted. Detail: [docs/paridad-chase.md](docs/paridad-chase.md) / [EN](docs/paridad-chase.en.md).
 

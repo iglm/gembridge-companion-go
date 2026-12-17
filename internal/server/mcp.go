@@ -14,7 +14,7 @@ import (
 	"github.com/iglm/gembridge-companion-go/internal/p1tools"
 )
 
-const Version = "0.13.0"
+const Version = "0.14.0"
 
 type Tool struct {
 	Name        string         `json:"name"`
@@ -59,14 +59,21 @@ func init() {
 	})
 	Tools = append(Tools, Tool{
 		Name:        "workflow_chase_parity",
-		Description: "Chase parity super-update (read-only planning/verification, no shell/network/secrets/writes): capabilities map, swarm_plan (parallel subagents with roles, dependency detection, consequential tasks held for owner), filita_plan (person-like FIFO queue in batches of 12), local_model (tested-by-RAM advice, own engine, no Ollama), auxiliaries (11-class map, local first), chainlog_verify (hash-chain JSONL + Merkle root), panel_llm (monthly panel decision guide), reasoning_format (visible thoughts, secrets redacted), local_tools_60 (M-304 catalog, 12 families), smart_queue (M-311), offline_plan (M-315), biz_trading (M-316 paper), bacteriano (M-258), never_return (M-317/318/319) and freedom (M-320 budget profiles). Parity with Chase v0.22.3 and GemBridge v0.12.3. Execution stays in Chase; the companion plans and verifies. Chase is complete without GemBridge: this is an optional external hand.",
+		Description: "Chase parity super-update (read-only planning/verification, no shell/network/secrets/writes): capabilities map, swarm_plan (parallel subagents with roles, dependency detection, consequential tasks held for owner), filita_plan (person-like FIFO queue in batches of 12), local_model (tested-by-RAM advice, own engine, no Ollama), auxiliaries (11-class map, local first), chainlog_verify (hash-chain JSONL + Merkle root), panel_llm (monthly panel decision guide), reasoning_format (visible thoughts, secrets redacted), local_tools_60 (M-304 catalog, 12 families), smart_queue (M-311), offline_plan (M-315), biz_trading (M-316 paper), bacteriano (M-258), never_return (M-317/318/319), freedom (M-320 budget profiles) and tanda2 (Chase v0.37.0 tanda 2 wired in: isolated profiles, line diff, fertilizer mini-app, WCAG contrast, light mode by RAM, local desktop routes map). Parity with Chase v0.37.0 (commit 5364cf09) and GemBridge v0.12.3. Execution stays in Chase; the companion plans and verifies. Chase is complete without GemBridge: this is an optional external hand.",
 		InputSchema: map[string]any{"type": "object", "properties": map[string]any{
-			"action":   map[string]any{"type": "string", "enum": []string{"capabilities", "swarm_plan", "filita_plan", "local_model", "auxiliaries", "chainlog_verify", "panel_llm", "reasoning_format", "local_tools_60", "smart_queue", "offline_plan", "biz_trading", "bacteriano", "never_return", "freedom"}},
+			"action":   map[string]any{"type": "string", "enum": []string{"capabilities", "swarm_plan", "filita_plan", "local_model", "auxiliaries", "chainlog_verify", "panel_llm", "reasoning_format", "local_tools_60", "smart_queue", "offline_plan", "biz_trading", "bacteriano", "never_return", "freedom", "tanda2"}},
 			"tasks":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Subtasks/requests for swarm_plan or filita_plan, in arrival order"},
 			"current":  map[string]any{"type": "string", "description": "Mission currently running, for filita_plan acknowledgement"},
 			"ram_gb":   map[string]any{"type": "number", "description": "Device RAM in GB for local_model / swarm worker sizing"},
 			"lines":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Hash-chained JSONL entries for chainlog_verify"},
 			"thoughts": map[string]any{"type": "string", "description": "Visible reasoning text for reasoning_format (secrets are redacted)"},
+			"profile": map[string]any{"type": "string", "description": "tanda2 profile: personal, finca or trabajo (isolated data)"},
+			"antes": map[string]any{"type": "string", "description": "tanda2 diff: text before"},
+			"despues": map[string]any{"type": "string", "description": "tanda2 diff: text after"},
+			"color_a": map[string]any{"type": "string", "description": "tanda2 WCAG contrast color A (#RRGGBB)"},
+			"color_b": map[string]any{"type": "string", "description": "tanda2 WCAG contrast color B (#RRGGBB)"},
+			"kg_por_ha": map[string]any{"type": "number", "description": "tanda2 fertilizer dose in kg per hectare"},
+			"hectareas": map[string]any{"type": "number", "description": "tanda2 fertilizer area in hectares"},
 		}, "required": []string{"action"}, "additionalProperties": false},
 		Access: "read",
 	})
