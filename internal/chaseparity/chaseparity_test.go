@@ -135,3 +135,31 @@ func TestCapabilitiesNeverList(t *testing.T) {
 		t.Fatalf("%v", out)
 	}
 }
+
+func TestLocalTools60Catalog(t *testing.T) {
+	out := LocalTools60()
+	if out["total"] != 60 || len(out["families"].([]map[string]any)) != 12 {
+		t.Fatalf("%v", out["total"])
+	}
+}
+func TestParityV013Maps(t *testing.T) {
+	if len(SmartQueue()["order"].([]string)) != 6 {
+		t.Fatal("smart queue")
+	}
+	if OfflinePlan()["respect_no"] != true {
+		t.Fatal("offline")
+	}
+	if len(Bacteriano()["flows"].([]map[string]any)) != 4 {
+		t.Fatal("bacteriano")
+	}
+	if len(NeverReturn()["cases"].([]map[string]any)) != 3 {
+		t.Fatal("never return")
+	}
+	if Freedom()["daily_cap_tokens"] != 50000 {
+		t.Fatal("freedom cap")
+	}
+	caps := Capabilities()
+	if caps["chase_version"] != "0.22.3" || caps["gembridge_version"] != "0.12.3" {
+		t.Fatalf("%v", caps)
+	}
+}

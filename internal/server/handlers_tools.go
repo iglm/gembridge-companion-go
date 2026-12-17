@@ -1238,6 +1238,20 @@ func (c *Companion) hChaseParity(args map[string]any) (map[string]any, error) {
 		return chaseparity.PanelLLM(), nil
 	case "reasoning_format":
 		return chaseparity.ReasoningFormat(strVal(args["thoughts"]))
+	case "local_tools_60":
+		return chaseparity.LocalTools60(), nil
+	case "smart_queue":
+		return chaseparity.SmartQueue(), nil
+	case "offline_plan":
+		return chaseparity.OfflinePlan(), nil
+	case "biz_trading":
+		return chaseparity.BizTrading(), nil
+	case "bacteriano":
+		return chaseparity.Bacteriano(), nil
+	case "never_return":
+		return chaseparity.NeverReturn(), nil
+	case "freedom":
+		return chaseparity.Freedom(), nil
 	}
-	return nil, fmt.Errorf("action must be capabilities, swarm_plan, filita_plan, local_model, auxiliaries, chainlog_verify, panel_llm or reasoning_format")
+	return nil, fmt.Errorf("action must be capabilities, swarm_plan, filita_plan, local_model, auxiliaries, chainlog_verify, panel_llm, reasoning_format, local_tools_60, smart_queue, offline_plan, biz_trading, bacteriano, never_return or freedom")
 }

@@ -22,6 +22,9 @@ import (
 func Capabilities() map[string]any {
 	return map[string]any{
 		"contract": "chase-gembridge-v1",
+		"chase_version": "0.22.3",
+		"gembridge_version": "0.12.3",
+		"companion_version": "0.13.0",
 		"parity": []map[string]any{
 			{"chase": "herramientas en paralelo + subagentes + Swarm (M-296/M-299)", "companion": "workflow_chase_parity action=swarm_plan: descompone, detecta dependencias, asigna roles y tandas", "mode": "plan"},
 			{"chase": "filita tipo persona (M-300)", "companion": "action=filita_plan: FIFO por tandas de 12, acuse y atajo rapido local", "mode": "plan"},
@@ -30,6 +33,13 @@ func Capabilities() map[string]any {
 			{"chase": "blockchain chainlog (M-301)", "companion": "action=chainlog_verify: verifica cadena de hashes JSONL y raiz Merkle", "mode": "verify"},
 			{"chase": "panel LLM mensual + tesoros OpenRouter (M-294/M-295)", "companion": "action=panel_llm: como decidir por trabajo, sin precios congelados", "mode": "advice"},
 			{"chase": "reasoning visible (M-290)", "companion": "action=reasoning_format: bloque Pensamientos con secretos redactados", "mode": "format"},
+			{"chase": "60 herramientas locales nuevas, 12 familias (M-304)", "companion": "action=local_tools_60: catalogo completo por familia, 0 tokens, sin red ni shell", "mode": "catalog"},
+			{"chase": "cola inteligente organizar primero (M-311)", "companion": "action=smart_queue: orden urgente, reanudar, desbloqueo, facil S-M-L, FIFO con porque", "mode": "plan"},
+			{"chase": "offline de campo con reserva local (M-315)", "companion": "action=offline_plan: pregunta, respeta el no, fallback API a modelo local", "mode": "plan"},
+			{"chase": "negocios y trading paper (M-316)", "companion": "action=biz_trading: CPM/PERT/valor ganado/KPI y trading paper sin dinero real", "mode": "advice"},
+			{"chase": "diseno bacteriano espora/CRISPR/plasmidos/quimiotaxis (M-258)", "companion": "action=bacteriano: mapa de los 4 flujos cableados y sus guardias", "mode": "advice"},
+			{"chase": "nunca devolver la tarea: oro, documento e imagen (M-317/M-318/M-319)", "companion": "action=never_return: regla y regresiones de los casos exactos de Lucas", "mode": "verify"},
+			{"chase": "mas libertad IA con presupuesto duro (M-320, v0.22.3)", "companion": "action=freedom: perfiles frecuente/abierto/profundo, encadenar herramientas, confirmar solo lo consecuente", "mode": "advice"},
 			{"chase": "encargos Chase<->Gemini", "companion": "workflow_chase_encargos (existente)", "mode": "wire"},
 			{"chase": "manos externas seguras", "companion": "workflow_external_hands (existente)", "mode": "read"},
 		},
@@ -351,4 +361,95 @@ func min(a, b int) int {
 		return a
 	}
 	return b
+}
+
+// LocalTools60 is the M-304 catalog: 60 new local tools in 12 families,
+// deterministic, offline, zero tokens. Names match Chase v0.22.3 docs.
+func LocalTools60() map[string]any {
+	families := []map[string]any{
+		{"family": "hogar, cocina y compras", "tools": []string{"escalar-receta", "comparador-precio-unitario", "inventario-vencimientos", "costo-porcion", "lista-mercado-agrupada"}},
+		{"family": "campo, agua y terreno", "tools": []string{"caudal-riego", "lluvia-captacion-techo", "mezcla-aspersora", "area-poligono-coordenadas", "pendiente-terreno"}},
+		{"family": "negocio y ventas", "tools": []string{"precio-venta-margen", "punto-reorden", "abc-inventario", "cotizacion-items", "conversion-ventas"}},
+		{"family": "datos y oficina", "tools": []string{"csv-a-json", "json-a-csv", "ordenar-csv-columna", "filtrar-csv-igual", "perfil-csv-vacios"}},
+		{"family": "texto y documentos", "tools": []string{"ordenar-lineas-texto", "numerar-lineas", "reemplazar-texto", "iniciales-nombre", "envolver-texto"}},
+		{"family": "codigo y web", "tools": []string{"color-hex-rgb-hsl", "contraste-wcag", "subred-cidr", "semver-comparar", "query-string-parse"}},
+		{"family": "tiempo y productividad", "tools": []string{"pomodoro-plan", "priorizar-ice", "estimacion-pert", "capacidad-semana", "vencimientos-ordenados"}},
+		{"family": "finanzas personales", "tools": []string{"presupuesto-503020", "fondo-emergencia", "suscripciones-anual", "precio-hora-servicio", "flujo-caja-simple"}},
+		{"family": "educacion y estudio", "tools": []string{"nota-necesaria", "asistencia-porcentaje", "plan-repaso-espaciado", "tiempo-lectura-libro", "escala-notas"}},
+		{"family": "viajes y movilidad", "tools": []string{"distancia-coordenadas", "reparto-combustible", "costo-parqueadero", "velocidad-tramos", "presupuesto-peajes"}},
+		{"family": "seguridad y privacidad", "tools": []string{"entropia-clave", "enmascarar-pii", "detectar-pii", "permisos-unix", "riesgo-url"}},
+		{"family": "energia y ambiente", "tools": []string{"consumo-electrico", "bateria-respaldo", "panel-solar-estimado", "agua-tanque-dias", "huella-km-factor"}},
+	}
+	total := 0
+	for _, f := range families {
+		total += len(f["tools"].([]string))
+	}
+	return map[string]any{"total": total, "families": families, "tokens": 0, "network": false, "shell": false,
+		"honest": "ninguna inventa precios, tasas ni factores: los declara el usuario o se marcan estimacion"}
+}
+
+// SmartQueue is the M-311 ordering rule, explained in plain Spanish.
+func SmartQueue() map[string]any {
+	return map[string]any{"rule": "organizar primero, ejecutar despues",
+		"order": []string{"1 urgente primero", "2 pausada lista se reanuda antes de abrir trabajo nuevo",
+			"3 quien desbloquea 2 o mas va antes aunque sea grande", "4 facil primero S, M, L",
+			"5 quien desbloquea mas", "6 FIFO en empate"},
+		"never": "nunca reclamar dependencias sin completar; bloqueado, espera y ciclos se declaran con motivo sin frenar el resto"}
+}
+
+// OfflinePlan is M-315: prepared offline without forcing a download.
+func OfflinePlan() map[string]any {
+	return map[string]any{"ask_first": true, "respect_no": true,
+		"flow": []string{"decir prepárame para offline pregunta antes de descargar",
+			"si acepta, el modelo local queda como reserva sin tocar la API",
+			"con internet responde la API con fallback; sin senal cae por ultimo en el modelo local",
+			"si dice no, se recuerda el no y no se insiste"},
+		"routers": "9Router/OmniRoute locales solo cuotas legitimas propias, sin rotar cuentas ni evadir terminos"}
+}
+
+// BizTrading is M-316: business analytics plus paper trading, no real money.
+func BizTrading() map[string]any {
+	return map[string]any{
+		"business": []string{"ruta critica CPM con holguras y ciclos", "PERT", "valor ganado CPI/SPI/EAC",
+			"salud de proyecto con reglas visibles", "KPI con semaforo contra meta", "Pareto/ABC y RFM desde CSV local",
+			"punto de equilibrio y margen"},
+		"trading_paper": []string{"oro, petroleo, EUR/USD, USD/COP, ADA, TRX, BNB", "temporalidades 4h/1h primero",
+			"indicadores solo lectura; EAs MT4/MT5 ejecutan solo instrucciones confirmadas",
+			"correlacion Pearson/Spearman y franjas de calendario del usuario",
+			"linea base AR(p) declarada honestamente, walk-forward sin fuga de futuro",
+			"registro paper con spread, comision, deslizamiento y kill switch"},
+		"hard_limits": "cero dinero real, cero promesas de ganancia, confirmacion especifica por operacion"}
+}
+
+// Bacteriano is M-258: the four wired microbe flows and their guards.
+func Bacteriano() map[string]any {
+	return map[string]any{"flows": []map[string]any{
+		{"name": "espora", "does": "guarda estado minimo sin claves con checksum SHA-256; germinar rechaza copias alteradas"},
+		{"name": "CRISPR", "does": "puerta de seguridad que aprende huellas de patrones malos y caza reincidencias"},
+		{"name": "plasmidos", "does": "habilidades solo con huella correcta y capacidades permitidas por el huesped"},
+		{"name": "quimiotaxis", "does": "cadena de respaldo: endpoint sano atrae, enfriamiento repele, reserva offline ultima"},
+	}, "commands": []string{"estado bacteriano", "haz espora", "germina la espora"}, "tokens": 0}
+}
+
+// NeverReturn is M-317/M-318/M-319: Chase executes, never hands work back.
+func NeverReturn() map[string]any {
+	return map[string]any{"rule": "nunca devolver la tarea al usuario ni pedirle repetir el pedido",
+		"cases": []map[string]any{
+			{"case": "puedes analizar el oro, esta en tendencia al alza o ala baja?", "does": "busca solo precio actual y tendencia semanal/mensual y responde citado"},
+			{"case": "documento de Telegram + segun este documento", "does": "lee los bytes, guarda el ultimo documento del hilo y responde desde fragmentos; una ruta /tmp nunca es comando"},
+			{"case": "imagen sin auxiliar configurado", "does": "entrega SVG local ahora o texto listo; nunca repiteme el pedido"},
+		},
+		"confirm_only": "lo consecuente: borrar, enviar, pagar, publicar, firmar"}
+}
+
+// Freedom is M-320 in Chase v0.22.3: more AI freedom, hard budget kept.
+func Freedom() map[string]any {
+	return map[string]any{"profiles": []map[string]any{
+		{"name": "frecuente", "input_tokens": 2000, "output_tokens": 500, "note": "lo frecuente local a 0 tokens"},
+		{"name": "abierto", "input_tokens": 4000, "output_tokens": 1500, "note": "perfil por defecto v0.22.3"},
+		{"name": "profundo", "input_tokens": 8000, "output_tokens": 3000, "note": "trabajo con sustancia, aviso de costo"},
+	}, "daily_cap_tokens": 50000,
+		"behavior": []string{"buscar solo y responder citado", "encadenar herramientas en un turno",
+			"local primero, auxiliar solo cuando lo local no alcanza", "confirmar solo lo consecuente",
+			"si la busqueda falla, respaldo limpio sin devolver trabajo"}}
 }

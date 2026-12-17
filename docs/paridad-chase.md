@@ -1,4 +1,4 @@
-# Super actualización de paridad con Chase (v0.12.0)
+# Super actualización de paridad con Chase (v0.13.0, Chase v0.22.3, GemBridge v0.12.3)
 
 El companion queda a la par de Chase como complemento: **planifica y
 verifica**; la ejecución vive en Chase. Todo es determinista y de solo
@@ -40,3 +40,7 @@ Herramienta nueva: `workflow_chase_parity` (51 herramientas en total).
 
 Responde el anuncio de despliegue, trabajadores según capacidad del
 equipo, tandas con rol por subtarea y lo retenido para el dueño.
+
+## v0.13.0 — paridad Chase v0.22.3 / GemBridge v0.12.3
+
+Acciones nuevas: `local_tools_60` (M-304, 60 herramientas en 12 familias), `smart_queue` (M-311), `offline_plan` (M-315), `biz_trading` (M-316, trading solo paper), `bacteriano` (M-258), `never_return` (M-317/M-318/M-319: oro, documento e imagen sin devolver trabajo) y `freedom` (M-320: perfiles frecuente/abierto/profundo con tope diario duro). Sigue planificando y verificando en solo lectura; la ejecución vive en Chase.

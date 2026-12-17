@@ -1,4 +1,4 @@
-# Chase parity super-update (v0.12.0)
+# Chase parity super-update (v0.13.0, Chase v0.22.3, GemBridge v0.12.3)
 
 The companion now matches Chase as a complement: it **plans and
 verifies**; execution lives in Chase. Everything is deterministic and
@@ -40,3 +40,7 @@ New tool: `workflow_chase_parity` (51 tools total).
 
 Returns the deployment announcement, workers sized to the machine,
 batches with a role per subtask and anything held for the owner.
+
+## v0.13.0 — Chase v0.22.3 / GemBridge v0.12.3 parity
+
+New actions: `local_tools_60` (M-304, 60 tools in 12 families), `smart_queue` (M-311), `offline_plan` (M-315), `biz_trading` (M-316, paper trading only), `bacteriano` (M-258), `never_return` (M-317/M-318/M-319: gold, document and image without handing work back) and `freedom` (M-320: frequent/open/deep profiles with a hard daily cap). Still read-only planning and verification; execution stays in Chase.
