@@ -5,8 +5,8 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square" alt="License: MIT"></a>
   <a href="https://github.com/iglm/gembridge-companion-go/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/iglm/gembridge-companion-go/ci.yml?style=flat-square&label=CI" alt="CI"></a>
-  <img src="https://img.shields.io/badge/Go-1.22-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.22">
-  <img src="https://img.shields.io/badge/estado-v0.14.0--gembridge--v0.12.3-green?style=flat-square" alt="Estado: experimental">
+  <img src="https://img.shields.io/badge/Go-1.24-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24">
+  <img src="https://img.shields.io/badge/estado-v0.14.1--gembridge--v0.12.4-green?style=flat-square" alt="Estado: experimental">
 </p>
 
 <p align="center"><strong>English</strong> · <a href="https://lucasmateo.cloud">lucasmateo.cloud</a> · <a href="https://github.com/iglm">Profile of Lucas Mateo Tabares Franco</a></p>
@@ -30,7 +30,17 @@ flowchart LR
     C --> H[Fail-closed quotas]
 ```
 
-## What's included today (v0.14.0, compatible with GemBridge v0.12.3 and Chase v0.37.0 tanda 2)
+## What's included today (v0.14.1, compatible with GemBridge v0.12.4 and Chase v0.37.0 tanda 2)
+
+v0.14.1 (2026-12-18): declared parity with GemBridge v0.12.4
+(upstream `mingzi206-gh/GemBridge`, MIT): `capabilities` and the MCP
+description declare `gembridge_version` 0.12.4. Upstream, v0.12.4
+turns ambient-context auto-load off by default
+(`TASK_GATEWAY_AUTO_LOAD_CONTEXT=off`); that is governed by the
+GemBridge configuration, not by the companion, whose behaviour does
+not change. Go toolchain 1.22 → 1.24 (no external dependencies:
+standard library only) and the tool count corrected to 51 in the
+Windows instructions and release notes.
 
 v0.14.0 (2026-12-17): parity with Chase v0.37.0 tanda 2 wired in
 (commit `5364cf09923323513607212e1b3331ac2e6c2a8a`) — new read-only

@@ -1,4 +1,4 @@
-# Super actualización de paridad con Chase (v0.14.0, Chase v0.37.0 tanda 2, GemBridge v0.12.3)
+# Super actualización de paridad con Chase (v0.14.1, Chase v0.37.0 tanda 2, GemBridge v0.12.4)
 
 El companion queda a la par de Chase como complemento: **planifica y
 verifica**; la ejecución vive en Chase. Todo es determinista y de solo
@@ -61,3 +61,7 @@ proyecto, perfil). `capabilities` declara `chase_version`
 0.37.0 y `chase_commit` exacto. Honesto, como Chase: hardware/
 motor real, keystore Android y firma siguen bloqueados o
 cancelados; el companion no los finge ni ejecuta nada.
+
+## v0.14.1 — paridad declarada GemBridge v0.12.4 (2026-12-18)
+
+GemBridge upstream llegó a v0.12.4 (deduplicación de `workspace_context` entre sesiones Web-AI efímeras y carga automática de contexto ambiental apagada por defecto, `TASK_GATEWAY_AUTO_LOAD_CONTEXT=off`). El companion no gobierna ese contexto: solo actualiza la paridad declarada (`gembridge_version` 0.12.4 en `capabilities` y en la descripción MCP, con test) y la toolchain Go 1.22 → 1.24. Sin cambios de comportamiento ni de herramientas: siguen siendo 51.

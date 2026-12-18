@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.22"
+          go-version: "1.24"
       - name: Vet y pruebas
         run: |
           go vet ./...
@@ -51,7 +51,7 @@ jobs:
           cat > notas.md <<EOF
           Binario Windows amd64 de gembridge-companion-go ${TAG} (autor: Lucas Mateo Tabares Franco, licencia MIT). GemBridge, el puente principal, es obra de mingzi206-gh, licencia MIT.
 
-          Descarga el ZIP, descomprímelo en C:\\gembridge-companion-go y sigue INSTRUCCIONES-WINDOWS.md dentro del paquete. El companion suma 47 herramientas MCP workflow_* (cola, leases, verificación); el control de archivos y terminal del PC lo da GemBridge principal local (uvx --refresh gembridge up), donde registras este companion como MCP local.
+          Descarga el ZIP, descomprímelo en C:\\gembridge-companion-go y sigue INSTRUCCIONES-WINDOWS.md dentro del paquete. El companion suma 51 herramientas MCP workflow_* (cola, leases, verificación); el control de archivos y terminal del PC lo da GemBridge principal local (uvx --refresh gembridge up), donde registras este companion como MCP local.
           EOF
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${ZIP}" "${ZIP}.sha256" --clobber

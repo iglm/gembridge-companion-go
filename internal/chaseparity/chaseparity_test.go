@@ -159,7 +159,7 @@ func TestParityV013Maps(t *testing.T) {
 		t.Fatal("freedom cap")
 	}
 	caps := Capabilities()
-	if caps["chase_version"] != "0.37.0" || caps["chase_commit"] != "5364cf09923323513607212e1b3331ac2e6c2a8a" || caps["companion_version"] != "0.14.0" || caps["gembridge_version"] != "0.12.3" {
+	if caps["chase_version"] != "0.37.0" || caps["chase_commit"] != "5364cf09923323513607212e1b3331ac2e6c2a8a" || caps["companion_version"] != "0.14.1" || caps["gembridge_version"] != "0.12.4" {
 		t.Fatalf("%v", caps)
 	}
 }

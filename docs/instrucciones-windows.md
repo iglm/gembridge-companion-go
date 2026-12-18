@@ -3,7 +3,7 @@ Autor: Lucas Mateo Tabares Franco. Licencia MIT.
 GemBridge (el puente principal) es obra de mingzi206-gh, licencia MIT.
 
 QUÉ ES ESTE BINARIO, SIN VUELTAS
-- Es TU companion en Go: 47 herramientas MCP workflow_* (cola de misiones,
+- Es TU companion en Go: 51 herramientas MCP workflow_* (cola de misiones,
   lease/heartbeat, bloqueos, evidencia SHA-256, verificador distinto del
   productor, resumen de cola y salud de ruta).
 - NO es el puente principal: por sí solo NO le da a Gemini control general
@@ -24,7 +24,7 @@ INSTALACIÓN EN TU PC (5 minutos)
 3. Prueba rápida sin tocar nada tuyo:
    .\gembridge-companion-go.exe demo
    Debe mostrar la misión M-demo terminada, con productor y verificador
-   distintos y 47 herramientas.
+   distintos y 51 herramientas.
 4. Si Windows SmartScreen dice "Windows protegió tu PC": es porque el
    binario no lleva firma comercial. Pulsa "Más información" y luego
    "Ejecutar de todas formas". Verifica antes el SHA-256 del .exe con:
@@ -41,7 +41,7 @@ PARA QUE GEMINI MANEJE TU PC CON TUS MEJORAS
    C:\gembridge-companion-go\gembridge-companion-go.exe
    con argumentos:
    --state-dir C:\gembridge-companion-go\estado --workspace C:\gembridge-companion-go
-   Así Gemini ve, además del control del PC, tus 47 herramientas workflow_*.
+   Así Gemini ve, además del control del PC, tus 51 herramientas workflow_*.
 3. Deja el puente corriendo mientras quieras que Gemini trabaje en tu PC.
    Al cerrarlo, Gemini pierde el acceso a ese computador.
 

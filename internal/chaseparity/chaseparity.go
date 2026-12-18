@@ -27,8 +27,8 @@ func Capabilities() map[string]any {
 		"chase_version": "0.37.0",
 		"chase_commit": "5364cf09923323513607212e1b3331ac2e6c2a8a",
 		"chase_tanda": "tanda 2 cableada (desktopbackend/nucleo, solo Linux en esta etapa)",
-		"gembridge_version": "0.12.3",
-		"companion_version": "0.14.0",
+		"gembridge_version": "0.12.4",
+		"companion_version": "0.14.1",
 		"parity": []map[string]any{
 			{"chase": "herramientas en paralelo + subagentes + Swarm (M-296/M-299)", "companion": "workflow_chase_parity action=swarm_plan: descompone, detecta dependencias, asigna roles y tandas", "mode": "plan"},
 			{"chase": "filita tipo persona (M-300)", "companion": "action=filita_plan: FIFO por tandas de 12, acuse y atajo rapido local", "mode": "plan"},
