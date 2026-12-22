@@ -6,7 +6,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square" alt="License: MIT"></a>
   <a href="https://github.com/iglm/gembridge-companion-go/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/iglm/gembridge-companion-go/ci.yml?style=flat-square&label=CI" alt="CI"></a>
   <img src="https://img.shields.io/badge/Go-1.24-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go 1.24">
-  <img src="https://img.shields.io/badge/estado-v0.14.1--gembridge--v0.12.4-green?style=flat-square" alt="Estado: experimental">
+  <img src="https://img.shields.io/badge/estado-v0.14.2--gembridge--v0.12.5-green?style=flat-square" alt="Estado: experimental">
 </p>
 
 <p align="center"><strong>Español</strong> · <a href="https://lucasmateo.cloud">lucasmateo.cloud</a> · <a href="https://github.com/iglm">Perfil de Lucas Mateo Tabares Franco</a></p>
@@ -41,7 +41,9 @@ flowchart LR
     C --> H[Cuotas fail-closed]
 ```
 
-## Qué incluye hoy (v0.14.1, compatible con GemBridge v0.12.4 y Chase v0.37.0 tanda 2)
+## Qué incluye hoy (v0.14.2, compatible con GemBridge v0.12.5 y Chase v0.37.0 tanda 2)
+
+v0.14.2 (2026-12-22): paridad declarada con GemBridge v0.12.5. Aguas arriba, v0.12.5 corrige GHSA-4x66-75p8-cfrc con listas positivas exactas por subcomando, añade modo Pure MCP Hub Router (`--hub-only`), batching 1-RTT y correcciones de red/SQLite. El companion no gobierna esas rutas: actualiza `gembridge_version` 0.12.5 y su versión a 0.14.2, sin cambios de herramientas.
 
 v0.14.1 (2026-12-18): paridad declarada con GemBridge v0.12.4
 (upstream `mingzi206-gh/GemBridge`, MIT): `capabilities` y la

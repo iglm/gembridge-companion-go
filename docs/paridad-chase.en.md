@@ -1,4 +1,4 @@
-# Chase parity super-update (v0.14.1, Chase v0.37.0 tanda 2, GemBridge v0.12.4)
+# Chase parity super-update (v0.14.2, Chase v0.37.0 tanda 2, GemBridge v0.12.5)
 
 The companion now matches Chase as a complement: it **plans and
 verifies**; execution lives in Chase. Everything is deterministic and
@@ -65,3 +65,6 @@ companion never fakes them and executes nothing.
 ## v0.14.1 — declared GemBridge v0.12.4 parity (2026-12-18)
 
 Upstream GemBridge reached v0.12.4 (`workspace_context` deduplication across ephemeral Web-AI sessions and ambient-context auto-load off by default, `TASK_GATEWAY_AUTO_LOAD_CONTEXT=off`). The companion does not govern that context: it only updates the declared parity (`gembridge_version` 0.12.4 in `capabilities` and in the MCP description, with test) and the Go toolchain 1.22 → 1.24. No behaviour or tool changes: still 51 tools.
+## v0.14.2 — declared GemBridge v0.12.5 parity (2026-12-22)
+
+Upstream GemBridge reached v0.12.5 with the GHSA-4x66-75p8-cfrc security fix, Pure MCP Hub Router mode, 1-RTT batching and network/SQLite fixes. The companion only updates declared parity (`gembridge_version` 0.12.5, companion 0.14.2) and its test; no behaviour or tool changes.
