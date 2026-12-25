@@ -1,0 +1,32 @@
+name: limpieza-releases
+# M-532: conservar solo la release vigente y un rollback.
+# Al publicar una release nueva se borran las anteriores al rollback.
+# Los tags y el historial de codigo no se tocan: se puede reconstruir.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: limpieza-releases
+  cancel-in-progress: false
+jobs:
+  conservar-vigente-y-rollback:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Borrar releases anteriores al rollback
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ids=$(gh api "repos/${{ github.repository }}/releases?per_page=100" --jq '[.[] | select(.draft == false)] | sort_by(.created_at) | reverse | .[2:] | .[].id')
+          if [ -z "$ids" ]; then
+            echo "Nada que borrar: hay como maximo vigente + rollback."
+            exit 0
+          fi
+          for id in $ids; do
+            echo "Borrando release id=$id"
+            gh api -X DELETE "repos/${{ github.repository }}/releases/$id"
+          done
+          echo "Limpieza terminada."
